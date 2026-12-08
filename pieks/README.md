@@ -173,12 +173,23 @@ Französisch und Indonesisch zusammen.
 ## Waldbesucher und Album
 - 19 Besucher ziehen über die Lichtung: Fuchs, Eichhörnchen, Dachs, Maus, Maulwurf,
   Eule, Fledermaus, Glühwürmchen, Wildgänse, Drachen … und ganz selten ein Goldkäfer
-  oder ein UFO. Antippen gibt Äpfel, einen Spruch oder Fakt und einen Album-Eintrag.
-  Während einer Runde im Französisch oder Indonesisch kommt niemand vorbei.
+  oder ein UFO. Während einer Runde im Französisch oder Indonesisch kommt niemand vorbei.
+- Antippen gibt Äpfel und beim ersten Mal einen Album-Eintrag. Danach erzählt Pieks bei
+  jedem Tipp **einen anderen Fakt** zum Besucher. Keiner kommt doppelt, bis alle erzählt
+  sind, auch über Tage hinweg; dann kommt immer der, der am längsten her ist. Das
+  Schildchen am Tier zählt mit («Fakt 5 von 21»), der letzte fehlende bringt 10 Äpfel.
+  Solange Pieks von einem Tier erzählt, reagiert auf weitere Tipps nur das Tier: So
+  verbraucht schnelles Tippen keine Fakten, die Nea nicht gehört hat.
+- Jeder Besucher hat mindestens zehn Fakten, die vom Winter um die zwanzig: Dann kommen
+  nur wenige, jeder dafür oft. Es sind 229 eigene (`BESUCHER` in `texte.js`) und die aus dem
+  Katalog, die zu ihm passen (`tier` in `fakten.js`). Igel-Cousin Stups bringt alle Igel-Fakten
+  mit, das UFO alle übers Weltall.
 - Manche kommen nur zu bestimmten Zeiten (Eule und Dachs nur abends, Glühwürmchen
   nur in Sommernächten, Wildgänse im Frühling und Herbst). Das Album verrät es.
 - Tag/Nacht nach der echten Uhrzeit, Jahreszeiten nach dem Datum (Herbstlaub,
   Schnee im Winter, Blüten im Frühling).
+- Im Album öffnet ein Tipp auf einen Besucher seine Seite: alle Fakten, die Nea zu ihm schon
+  gehört hat, zum Nochmal-Anhören, und wann er vorbeikommt.
 - Das Album hat Besucher, Fakten und für jeden Kurs ein **Wörterheft**: Mit einem Kurs
   heisst sein Reiter «Wörter», mit beiden «Französisch» und «Indonesisch». Dort liegen
   Pirouettes Erdbeerbeet mit allen 210 Wörtern und bei Percik das «Reisfeld von Nea» mit
@@ -190,8 +201,8 @@ Französisch und Indonesisch zusammen.
 - 447 Fakten in 13 Kategorien (Igel, Wald, Tierwelt, Körper, Essen, Erde und Wetter,
   Weltall, Mathe, Messen und Liter, Schweiz mit Zug, Erfindungen, Geschichte, Kurioses).
 - Nach jeder dritten richtigen Aufgabe erzählt Pieks einen, keiner doppelt, bis alle
-  dran waren; in den Sprachkursen erst am Ende der Runde. Im Album lassen sich alle
-  gehörten Fakten nochmal anhören.
+  dran waren; in den Sprachkursen erst am Ende der Runde. Was ein Besucher daraus schon
+  erzählt hat, zählt mit. Im Album lassen sich alle gehörten Fakten nochmal anhören.
 
 ## Dateien
 - `index.html` Aufbau und Landschaft · `stil.css` Aussehen · `app.js` Ablauf, Stimme,
@@ -320,10 +331,11 @@ Gesprochen wird nur Aufgenommenes. `make-audio.mjs` kennt drei Stimmen:
   Stimme hängte den ersten Laut dieses Satzes an die Aufnahme, mal deutlich hörbar («s»
   von «Sekarang …», «k» von «Kamu …»), mal leise nach einer Pause («h», «l»). Ohne Satz
   danach ist nichts davon messbar. Bei einer neuen Stimme zuerst ohne Satz danach probieren.
-- Zusammen sind das 2400 Aufnahmen: 973 von Pieks, 855 von Pirouette (310 Stücke und 545
+- Zusammen sind das 2596 Aufnahmen: 1169 von Pieks, 855 von Pirouette (310 Stücke und 545
   Vokabeln: 209 + 78 + 258) und 572 von Percik (292 Stücke und 280 Vokabeln: 223 + 2 +
   55). Bis Percik dazukam, waren es 1776; mit ihm kamen 52 Sätze von Pieks dazu (was er
-  im Indonesisch sagt und die Namen der neuen Erfolge).
+  im Indonesisch sagt und die Namen der neuen Erfolge), im Dezember 2026 noch 196 (194 Fakten
+  zu den Besuchern und zwei Sätze, wenn alle gesammelt sind).
 
 Ablauf:
 1. Texte ergänzen: `texte.js`, `fakten.js`, `franz-texte.js`, `indo-texte.js`,

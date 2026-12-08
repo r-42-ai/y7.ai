@@ -146,7 +146,7 @@ function laden() {
     stufe: { brueche: 'easy', volumen: 'easy', dreisatz: 'easy', mix: 'easy' },
     geloest: { brueche: 0, volumen: 0, dreisatz: 0 },
     schwer: 0, besterLauf: 0,
-    besucher: {}, fakten: [], items: [],
+    besucher: {}, tierFakten: {}, fakten: [], items: [],
   };
   // Was jede Figur trägt (an: Pieks, anH: das Hörnchen …); gekauft ist alles für alle
   for (const f of Object.values(FIGUREN)) s[f.an] = leeresOutfit();
@@ -164,6 +164,14 @@ function laden() {
       if (raw.stufe) for (const t in s.stufe) if (STUFEN[raw.stufe[t]]) s.stufe[t] = raw.stufe[t];
       if (raw.geloest) for (const t in s.geloest) if (Number.isInteger(raw.geloest[t])) s.geloest[t] = raw.geloest[t];
       if (raw.besucher && typeof raw.besucher === 'object') for (const k in raw.besucher) if (BESUCHER[k]) s.besucher[k] = raw.besucher[k];
+      // Was Pieks zu jedem Besucher schon erzählt hat (naechsterTierFakt). Ein Stand von vor dem
+      // 8.12.2026 weiss das nicht: Damals gab es erst zwei Fakten je Tier (drei Besucher hatten nur
+      // einen), und die kennt Nea bei ihren Tieren längst. So fängt jedes gleich mit etwas Neuem an.
+      if (raw.tierFakten && typeof raw.tierFakten === 'object') {
+        for (const k in raw.tierFakten) if (BESUCHER[k] && Array.isArray(raw.tierFakten[k])) s.tierFakten[k] = raw.tierFakten[k].filter(x => typeof x === 'string').slice(-500);
+      } else {
+        for (const k in s.besucher) s.tierFakten[k] = BESUCHER[k].fakten.slice(0, ['drache', 'goldkaefer', 'ufo'].includes(k) ? 1 : 2).map(f => kennung(sprechtext(f)));
+      }
       if (Array.isArray(raw.fakten)) s.fakten = raw.fakten.filter(k => typeof k === 'string').slice(-2000);
       if (Array.isArray(raw.items)) s.items = raw.items.filter(k => ITEMS[k]);
       for (const f of Object.values(FIGUREN)) {
@@ -1890,6 +1898,34 @@ function naechsterFakt(ohneFranz = false) {
   speichern();
   return f;
 }
+// Was es zu einem Besucher zu erzählen gibt: seine eigenen Fakten (texte.js) und die aus dem
+// Katalog, die zu ihm passen (tier in fakten.js). Zu Stups passt alles über Igel, zum UFO das Weltall.
+const TIER_KATEGORIE = { igelkind: 'igel', ufo: 'weltall' };
+const tierFakten = id => BESUCHER[id].fakten.concat(FAKTEN.filter(f => f.tier === id || f.k === TIER_KATEGORIE[id]));
+// Was Nea davon schon gehört hat, beim Antippen oder nach einer Aufgabe; das Neueste zuerst
+function tierGehoert(id) {
+  const wann = new Map([...stand.fakten, ...(stand.tierFakten[id] || [])].map((x, i) => [x, i]));
+  return tierFakten(id).filter(f => wann.has(faktId(f))).sort((a, b) => wann.get(faktId(b)) - wann.get(faktId(a)));
+}
+// Der nächste Fakt, wenn Nea einen Besucher antippt. Keiner doppelt, bis alle erzählt sind, auch über
+// Tage hinweg; was sie schon von den Aufgaben kennt, kommt zuletzt. Danach immer der, der am längsten
+// her ist. Wie oben zuerst die mit Ton. neu: noch nie gehört, da: so viele kennt sie jetzt von allen.
+function naechsterTierFakt(id) {
+  const alle = tierFakten(id), gehoert = new Set(tierGehoert(id)), liste = stand.tierFakten[id] || [];
+  let frei = alle.filter(f => !gehoert.has(f));
+  if (!frei.length) frei = alle.filter(f => !liste.includes(faktId(f)));
+  if (aufnahmen && stand.stimme) {
+    const mitTon = frei.filter(f => aufnahmen.has(faktId(f)));
+    if (mitTon.length) frei = mitTon;
+  }
+  const f = frei.length ? pick(frei) : alle.reduce((a, b) => (liste.indexOf(faktId(b)) < liste.indexOf(faktId(a)) ? b : a));
+  const kenn = faktId(f), neu = !gehoert.has(f);
+  stand.tierFakten[id] = liste.filter(x => x !== kenn).concat(kenn);
+  // Einer aus dem Katalog zählt auch dort: Nach einer Aufgabe kommt er dann nicht noch einmal
+  if (f.k && !stand.fakten.includes(kenn)) stand.fakten.push(kenn);
+  speichern();
+  return { f, neu, da: gehoert.size + (neu ? 1 : 0), alle: alle.length };
+}
 // Pieks erzählt den nächsten Fakt. wo: die Kennungen der Faktkarte (das
 // Französisch hat seine eigene) und, wenn gewünscht, der Satz davor (vor).
 // Erfüllt sich wie jede Ansage: true, wenn er zu Ende erzählt hat.
@@ -2129,26 +2165,33 @@ const Besuch = (() => {
     const jetzt = Date.now();
     if (jetzt - b.zuletzt < 1000) return;
     b.zuletzt = jetzt;
+    // Erzählt Pieks noch von diesem Tier, reagiert nur das Tier, und er redet aus: Mit jedem schnellen
+    // Tipp wäre sonst ein Fakt verbraucht, den Nea gar nicht gehört hat.
+    if (b.erzaehlt) { herzen(b); reaktion(b); return; }
     const info = BESUCHER[b.id], neu = !stand.besucher[b.id];
-    // Sätze und Fakten im Wechsel
-    const pool = info.saetze.concat(info.fakten);
-    b.zeile = b.zeile === undefined ? (neu ? 0 : rnd(0, pool.length - 1)) : (b.zeile + 1) % pool.length;
-    const satz = pool[b.zeile];
+    // Beim ersten Mal stellt Pieks das Tier vor. Danach erzählt er bei jedem Tipp einen anderen Fakt;
+    // nur ab und zu macht er beim ersten Tipp eines Besuchs stattdessen einen Spruch.
+    const spruch = neu ? info.saetze[0] : !b.belohnt && Math.random() < 0.15 ? zieh('saetze', info) : null;
+    const fakt = spruch ? null : naechsterTierFakt(b.id);
+    // Der letzte Fakt, der zu diesem Tier noch gefehlt hat
+    const voll = !!fakt && fakt.neu && fakt.da === fakt.alle;
     let plus = 0;
     if (neu) {
       stand.besucher[b.id] = Date.now();
       plus = info.aepfel || 5;
-      neuImAlbum = true;
-    } else if (!b.belohnt) plus = 1;
+    } else if (voll) plus = 10;
+    else if (!b.belohnt) plus = 1;
     b.belohnt = true;
-    const teile = [satz];
-    if (neu) teile.push(TEXTE.album_neu[0]);
-    const gesagt = sagMehr(teile);
-    etikett(b, esc(info.name) + (plus ? ` <span class="plus">+${plus}</span>` : '') + (neu ? ' · Neu!' : ''));
+    const gesagt = sagMehr([spruch || fakt.f, neu ? TEXTE.album_neu[0] : voll ? zieh('fakten_voll') : null], { tipp: true });
+    b.erzaehlt = true;
+    gesagt.then(() => { b.erzaehlt = false; });
+    etikett(b, esc(info.name) + (plus ? ` <span class="plus">+${plus}</span>` : '')
+      + (neu ? ' · Neu!' : fakt && fakt.neu ? ` · Fakt ${fakt.da} von ${fakt.alle}` : ''));
     herzen(b);
     if (plus) apfelDazu(plus, b.el);
+    if (voll) konfetti();
     speichern();
-    if (neu) { kopfZeigen(); erfolgeNebenbei({}, gesagt); }
+    if (neu || (fakt && fakt.neu)) { neuImAlbum = true; kopfZeigen(); erfolgeNebenbei({}, gesagt); }
     reaktion(b);
   }
   function reaktion(b) {
@@ -2197,12 +2240,20 @@ const Besuch = (() => {
       }
     }
   }
+  // Das Schildchen bleibt stehen, wo Nea getippt hat: Liefe es mit, wäre es bei der Maus und beim Maulwurf
+  // weg, bevor man es lesen kann. Es steht über einem Läufer und unter einem Flieger, ganz auf dessen
+  // Streifen (Wiese, Himmel), beim grossen Fuchs also ein Stück vor seinem Rücken.
   function etikett(b, html) {
-    b.el.querySelectorAll('.etikett').forEach(x => x.remove());
+    $('fx').querySelectorAll('.etikett').forEach(x => x.remove());
     const e = document.createElement('div');
-    e.className = 'etikett' + (b.fliegt ? ' unten' : '');
+    e.className = 'etikett';
     e.innerHTML = html;
-    b.el.appendChild(e);
+    $('fx').appendChild(e);
+    // Auf dem Handy gleitet das Tier gerade mit dem Dock: In der Höhe zählt, wo es danach steht (offsetTop)
+    const r = b.el.getBoundingClientRect(), o = b.ebene.getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight;
+    const oben = o.top + b.el.offsetTop, unten = oben + b.el.offsetHeight;
+    e.style.left = Math.round(clamp(r.left + r.width / 2, o.left + w / 2 + 8, o.right - w / 2 - 8)) + 'px';
+    e.style.top = Math.round(b.fliegt ? Math.min(unten + 4, o.bottom - h - 4) : Math.max(oben - h - 4, o.top + 2)) + 'px';
     setTimeout(() => e.remove(), 2300);
   }
   function herzen(b) {
@@ -2307,7 +2358,15 @@ function tabs(liste, an, fn) {
 /* ---------- Album ---------- */
 const BESUCHER_REIHE = ['fuchs', 'eichhoernchen', 'dachs', 'igelkind', 'maus', 'maulwurf', 'schnecke', 'frosch', 'kaefer',
   'rotkehlchen', 'marienkaefer', 'schmetterling', 'gaense', 'drache', 'eule', 'fledermaus', 'gluehwuermchen', 'goldkaefer', 'ufo'];
-function albumZeigen(tab = 'tiere') {
+const nachttier = b => !!b.zeit && !b.zeit.includes('tag') && !b.zeit.includes('morgen');
+const miniBalken = (da, alle) => `<span class="mini-balken"><i style="width:${alle ? da / alle * 100 : 0}%"></i></span>`;
+// Ein gehörter Fakt: Antippen liest ihn noch einmal vor (i: seine Stelle in der Liste der Seite)
+const faktZeile = (f, i) => `<button type="button" class="fakt-eintrag" data-fakt="${i}"><span class="play"><svg viewBox="0 0 24 24"><use href="#i-ton"/></svg></span><span>${esc(anzeigetext(f))}</span></button>`;
+const faktenWarten = (n, wie) => (n ? `<div class="fakt-eintrag zu"><span>${n === 1 ? 'Noch ein Fakt wartet' : `Noch ${n} Fakten warten`} auf dich. ${wie}</span></div>` : '');
+let tiereOben = 0;   // wie weit die Tiere gerollt waren, als Nea eines geöffnet hat
+// tab: 'tiere', 'tier:fuchs', 'fakten', 'kat:igel' oder der Reiter eines Kurses. leise: zurück von
+// einem Tier, da begrüsst Pieks nicht noch einmal.
+function albumZeigen(tab = 'tiere', leise = false) {
   $('fensterTitel').textContent = 'Sammelalbum';
   if (neuImAlbum) { neuImAlbum = false; kopfZeigen(); }
   const tiere = Object.keys(stand.besucher).length;
@@ -2319,7 +2378,7 @@ function albumZeigen(tab = 'tiere') {
   const vonKurs = KURS_REIHE.map(id => KURSE[id]).find(k => tab === k.tab || tab.startsWith(k.tab + ':'));
   if (vonKurs && !kurse.includes(vonKurs)) tab = 'tiere';
   const heft = vonKurs && kurse.includes(vonKurs) ? vonKurs : null;
-  tabs(liste, heft ? heft.tab : tab, albumZeigen);
+  tabs(liste, heft ? heft.tab : tab.startsWith('tier:') ? 'tiere' : tab.startsWith('kat:') ? 'fakten' : tab, t => albumZeigen(t));
   const inhalt = $('fensterInhalt');
   if (heft) {
     // Den Inhalt und seine Tipps besitzt der Kurs (franz.js). onclick wird hier gesetzt wie bei den
@@ -2332,21 +2391,38 @@ function albumZeigen(tab = 'tiere') {
   if (tab === 'tiere') {
     inhalt.innerHTML = '<div class="raster">' + BESUCHER_REIHE.map(id => {
       const b = BESUCHER[id], art = BESUCHER_ART[id], da = !!stand.besucher[id];
-      const nacht = b.zeit && !b.zeit.includes('tag') && !b.zeit.includes('morgen');
-      return `<button type="button" class="sammel${da ? ' knopf' : ' zu'}${nacht ? ' nacht' : ''}" data-tier="${id}" ${da ? '' : 'disabled'}>
+      const gehoert = tierGehoert(id).length, alle = tierFakten(id).length;
+      return `<button type="button" class="sammel${da ? ' knopf' : ' zu'}${nachttier(b) ? ' nacht' : ''}" data-tier="${id}" ${da ? '' : 'disabled'}>
         ${b.selten ? '<span class="stempel">selten</span>' : ''}
         <span class="bild"><svg viewBox="${art.vb}">${art.svg}</svg></span>
         <span class="name">${da ? esc(b.name) : '???'}</span>
-        <span class="info">${da ? 'Antippen zum Hören' : esc(besucherHinweis(id))}</span></button>`;
+        ${da ? `<span class="info">${gehoert < alle ? `${gehoert} von ${alle}` : `Alle ${alle}`} Fakten</span>${miniBalken(gehoert, alle)}`
+          : `<span class="info">${esc(besucherHinweis(id))}</span>`}</button>`;
     }).join('') + '</div>';
     inhalt.onclick = e => {
       const k = e.target.closest('.sammel.knopf');
       if (!k) return;
-      const b = BESUCHER[k.dataset.tier];
-      Stimme.sprechen([sprechtext(pick(b.fakten))], { svg: null, tipp: true });
-      k.querySelector('.info').textContent = anzeigetext(b.fakten[0]) + (b.fakten[1] ? ' ' + anzeigetext(b.fakten[1]) : '');
+      Ton.tipp();
+      tiereOben = inhalt.scrollTop;
+      albumZeigen('tier:' + k.dataset.tier);
     };
-    if (Math.random() < 0.5) Stimme.sprechen([sprechtext(zieh('album_auf'))], { svg: null });
+    if (!leise && Math.random() < 0.5) Stimme.sprechen([sprechtext(zieh('album_auf'))], { svg: null });
+    return;
+  }
+  // Ein Tier mit allen Fakten, die Nea schon gehört hat
+  if (tab.startsWith('tier:')) {
+    const id = tab.slice(5), b = BESUCHER[id], art = BESUCHER_ART[id];
+    const gehoert = tierGehoert(id), alle = tierFakten(id).length;
+    inhalt.innerHTML = `<button type="button" class="zurueck-link" data-zurueck>← Alle Besucher</button>
+      <div class="tier-kopf${nachttier(b) ? ' nacht' : ''}"><span class="bild"><svg viewBox="${art.vb}">${art.svg}</svg></span>
+        <div><h3>${esc(b.name)}: ${gehoert.length} von ${alle} Fakten</h3>${miniBalken(gehoert.length, alle)}<small>${esc(besucherHinweis(id))}</small></div></div>
+      <div class="fakten-liste">${gehoert.map(faktZeile).join('')}${faktenWarten(alle - gehoert.length, 'Beim nächsten Besuch einfach antippen!')}</div>`;
+    inhalt.scrollTop = 0;
+    inhalt.onclick = e => {
+      if (e.target.closest('[data-zurueck]')) { albumZeigen('tiere', true); inhalt.scrollTop = tiereOben; return; }
+      const z = e.target.closest('.fakt-eintrag[data-fakt]');
+      if (z) Stimme.sprechen([sprechtext(gehoert[+z.dataset.fakt])], { svg: null, tipp: true });
+    };
     return;
   }
   // Fakten nach Kategorien
@@ -2355,7 +2431,7 @@ function albumZeigen(tab = 'tiere') {
     inhalt.innerHTML = '<div class="kat-liste">' + Object.entries(FAKT_KAT).map(([k, kat]) => {
       const alle = FAKTEN.filter(f => f.k === k), da = alle.filter(f => gesehen.has(faktId(f))).length;
       return `<button type="button" class="kat" data-kat="${k}"><span class="kat-ic" style="background:${kat.farbe}">${kat.icon}</span>
-        <span style="flex:1"><b>${esc(kat.name)}</b><small>${da} von ${alle.length}</small><span class="mini-balken"><i style="width:${alle.length ? da / alle.length * 100 : 0}%"></i></span></span></button>`;
+        <span style="flex:1"><b>${esc(kat.name)}</b><small>${da} von ${alle.length}</small>${miniBalken(da, alle.length)}</span></button>`;
     }).join('') + '</div>';
     inhalt.onclick = e => { const k = e.target.closest('.kat'); if (k) { Ton.tipp(); albumZeigen('kat:' + k.dataset.kat); } };
     return;
@@ -2365,12 +2441,11 @@ function albumZeigen(tab = 'tiere') {
   const da = alle.filter(f => gesehen.has(faktId(f)));
   inhalt.innerHTML = `<button type="button" class="zurueck-link" data-zurueck>← Alle Kategorien</button>
     <h3 style="margin:0 0 10px">${kat.icon} ${esc(kat.name)}: ${da.length} von ${alle.length}</h3>
-    <div class="fakten-liste">${da.map(f => `<button type="button" class="fakt-eintrag" data-fakt="${FAKTEN.indexOf(f)}"><span class="play"><svg viewBox="0 0 24 24"><use href="#i-ton"/></svg></span><span>${esc(anzeigetext(f))}</span></button>`).join('')}
-    ${alle.length - da.length ? `<div class="fakt-eintrag zu"><span>Noch ${alle.length - da.length} Fakten warten auf dich. Pieks erzählt sie nach und nach.</span></div>` : ''}</div>`;
+    <div class="fakten-liste">${da.map(faktZeile).join('')}${faktenWarten(alle.length - da.length, 'Pieks erzählt sie nach und nach.')}</div>`;
   inhalt.onclick = e => {
     if (e.target.closest('[data-zurueck]')) { albumZeigen('fakten'); return; }
     const b = e.target.closest('.fakt-eintrag[data-fakt]');
-    if (b) Stimme.sprechen([sprechtext(FAKTEN[+b.dataset.fakt])], { svg: null, tipp: true });
+    if (b) Stimme.sprechen([sprechtext(da[+b.dataset.fakt])], { svg: null, tipp: true });
   };
 }
 
@@ -2584,7 +2659,7 @@ function elternZeigen() {
       // zurück, samt Bonus-Äpfeln. Nur der Partnerlook geht mit der Garderobe.
       const bleibt = k => KURS_REIHE.some(id => { const p = KURSE[id].erfolge; return k.startsWith(p) && k !== p + 'partner'; });
       const kursErfolge = Object.fromEntries(Object.entries(stand.erfolge).filter(([k]) => bleibt(k)));
-      const neu = { aepfel: 0, gesamt: 0, geloest: { brueche: 0, volumen: 0, dreisatz: 0 }, schwer: 0, besterLauf: 0, besucher: {}, fakten: [], items: [] };
+      const neu = { aepfel: 0, gesamt: 0, geloest: { brueche: 0, volumen: 0, dreisatz: 0 }, schwer: 0, besterLauf: 0, besucher: {}, tierFakten: {}, fakten: [], items: [] };
       for (const f of Object.values(FIGUREN)) neu[f.an] = leeresOutfit();
       Object.assign(stand, neu, { erfolge: kursErfolge, zielTage: {}, nachRichtig: 0 });
       speichern();

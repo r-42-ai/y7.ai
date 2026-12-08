@@ -756,15 +756,15 @@ button.mini.leise { background: #F1E6D3; color: var(--soft); box-shadow: 0 3px 0
 .besucher.versteckt .koerper { transform: scale(.25, .5); }
 .besucher .maulwurf-koerper { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .5s cubic-bezier(.3, 1.4, .5, 1); transform: translateY(70%); }
 .besucher.raus .maulwurf-koerper { transform: translateY(0); }
+/* Über dem, was beim Tippen aufsteigt (Äpfel, +1): So bleibt es lesbar */
 .etikett {
-  position: absolute; left: 50%; bottom: 100%; margin-bottom: 4px;
+  position: absolute; z-index: 1;
   padding: 4px 12px; border-radius: 999px; background: #fff; color: var(--ink);
   font-size: 15px; font-weight: 800; white-space: nowrap;
   box-shadow: 0 3px 0 rgba(60, 40, 20, 0.15);
   pointer-events: none;
   animation: etikett 2.2s ease-out forwards;
 }
-.etikett.unten { bottom: auto; top: 100%; margin: 4px 0 0; }
 .etikett .plus { color: #B8322A; }
 @keyframes watscheln { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4%); } }
 @keyframes hopsen { 0%, 60%, 100% { transform: translateY(0) scaleY(1); } 25% { transform: translateY(-40%) scaleY(1.04); } 50% { transform: translateY(0) scaleY(.9); } }
@@ -876,8 +876,19 @@ body.im-franz #popStufenTitel, body.im-franz #popStufen { display: none; }
 .kat .kat-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 26px; flex: none; }
 .kat b { display: block; font-size: 17px; }
 .kat small { font-size: 13px; color: var(--soft); font-weight: 800; }
-.kat .mini-balken { height: 6px; border-radius: 99px; background: #F0E4CF; margin-top: 5px; overflow: hidden; }
-.kat .mini-balken i { display: block; height: 100%; background: var(--green); border-radius: inherit; }
+.kat .mini-balken, .sammel .mini-balken, .tier-kopf .mini-balken { display: block; height: 6px; border-radius: 99px; background: #F0E4CF; margin-top: 5px; overflow: hidden; }
+.kat .mini-balken i, .sammel .mini-balken i, .tier-kopf .mini-balken i { display: block; height: 100%; background: var(--green); border-radius: inherit; }
+.sammel .mini-balken { width: 84%; margin-top: 0; }
+.sammel.nacht .mini-balken { background: #45517A; }
+/* Ein Besucher im Album: Bild, Name, wie viele Fakten schon gesammelt sind und wann er kommt */
+.tier-kopf { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.tier-kopf .bild { flex: none; width: 128px; height: 96px; display: grid; place-items: center; border-radius: 20px; background: linear-gradient(180deg, #DDF0F8, #EAF6E3); }
+.tier-kopf .bild svg { max-width: 84%; max-height: 72px; width: auto; height: 100%; overflow: visible; }
+.tier-kopf.nacht .bild { background: #26304A; }
+.tier-kopf > div { flex: 1; min-width: 0; }
+.tier-kopf h3 { margin: 0; font-size: 20px; line-height: 1.2; }
+.tier-kopf .mini-balken { height: 8px; max-width: 320px; margin: 8px 0 6px; }
+.tier-kopf small { font-size: 14px; font-weight: 700; color: var(--soft); }
 .fakten-liste { display: flex; flex-direction: column; gap: 8px; }
 .fakt-eintrag { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 #EADBC2; text-align: left; font-size: 16px; line-height: 1.38; }
 /* Runder Lautsprecher: zeigt, dass ein Tipp etwas vorliest */

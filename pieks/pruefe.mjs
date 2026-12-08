@@ -3955,6 +3955,21 @@ pruefung(20, 'Alle Kurse zusammen: Aufnahmen ohne doppelte Datei, getrennte Stim
     namen.set(e.name, id);
   }
   hinweis.push(Object.keys(T.ERFOLGE).length + ' Erfolge (' + jeKurs.allgemein + ' allgemein, ' + jeKurs.fr + ' Französisch, ' + jeKurs.indo + ' Indonesisch)');
+
+  /* Die Besucher: Beim Antippen erzählt Pieks jedes Mal einen anderen Fakt (naechsterTierFakt in app.js).
+     Nea hat gemerkt, dass es mit zweien immer dieselben waren; darum mindestens zehn je Besucher, aus
+     texte.js und mit tier aus fakten.js. Bei Stups und dem UFO zählt eine ganze Kategorie (TIER_KATEGORIE). */
+  const { FAKTEN } = require('./fakten.js');
+  const kategorie = { igelkind: 'igel', ufo: 'weltall' };
+  for (const f of FAKTEN) if ('tier' in f && !T.BESUCHER[f.tier]) melde('fakten.js: tier «' + f.tier + '» gibt es nicht bei «' + f.t + '»');
+  let eigene = 0;
+  for (const [id, b] of Object.entries(T.BESUCHER)) {
+    eigene += b.fakten.length;
+    const zahl = new Set([...b.fakten, ...FAKTEN.filter(f => f.tier === id || f.k === kategorie[id])].map(f => T.kennung(T.sprechtext(f)))).size;
+    if (zahl < 10) melde('Besucher ' + id + ': nur ' + zahl + ' Fakten, mindestens zehn');
+    if (b.saetze.length < 1) melde('Besucher ' + id + ': kein Satz zum Vorstellen');
+  }
+  hinweis.push(Object.keys(T.BESUCHER).length + ' Besucher mit je mindestens zehn Fakten (' + eigene + ' eigene)');
   return hinweis.join('; ');
 });
 

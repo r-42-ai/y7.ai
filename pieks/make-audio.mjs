@@ -82,7 +82,8 @@ const STIMME_NAME = { p: 'Pieks', h: 'Hörnchen', o: 'Otter' };
 const MODELL = 'eleven_multilingual_v2';
 const GLEICHZEITIG = 3;
 const REIHE = ['pieks', 'besuch', 'hoernchen', 'otter', 'wort', 'form', 'langsam', 'iwort', 'iform', 'ilangsam', 'fakt'];
-const CREDITS_PRO_ZEICHEN = 0.5;
+// Gemessen am 8.12.2026: ElevenLabs verrechnete 20691 Credits für 19810 Zeichen
+const CREDITS_PRO_ZEICHEN = 1.05;
 // Langsame Vokabeln sind immer so langsam, egal was ihre Liste sagt: Eine langsame
 // Aufnahme, die nicht langsam ist, wäre falsch. Welche das sind, sagt ihr Kürzel (fl-, il-).
 const LANGSAM = 0.7;

@@ -3,9 +3,11 @@
 /* =====================================================================
    FAKTEN: Was Pieks nach ein paar richtigen Aufgaben erzählt.
    Keiner doppelt, bis alle dran waren (über Tage hinweg gemerkt).
-   Jeder Fakt: { k: Kategorie, t: Text }. Ziffern liest die Stimme als
-   Wörter (zahlenSprechen in texte.js). Kurz halten, ss statt ß, keine
-   Abkürzungen (km, %, °), Einheiten als Wort.
+   Jeder Fakt: { k: Kategorie, t: Text }. Passt er zu einem Besucher, steht
+   dessen Name aus BESUCHER dabei (tier: 'fuchs'): Dann erzählt Pieks ihn
+   auch, wenn Nea das Tier antippt. Ziffern liest die Stimme als Wörter
+   (zahlenSprechen in texte.js). Kurz halten, ss statt ß, keine Abkürzungen
+   (km, %, °), Einheiten als Wort.
    Nach dem Ergänzen: node pieks/make-audio.mjs
    ===================================================================== */
 
@@ -73,27 +75,27 @@ var FAKTEN = [
   { k: 'igel', t: 'Unser Kot glitzert manchmal, weil Reste von Käferpanzern darin stecken. Igelkacke mit Glitzer, ziemlich schick, oder?' },
   { k: 'igel', t: 'Viele von uns Igeln wohnen mitten in Dörfern und Städten. Gärten, Parks und Hecken sind für uns ein Paradies.' },
   // wald
-  { k: 'wald', t: 'Ein Fuchs hört eine Maus sogar unter einer dicken Schneedecke. Dann springt er hoch in die Luft und taucht kopfüber in den Schnee.' },
-  { k: 'wald', t: 'Zum Schlafen wickelt sich der Fuchs in seinen buschigen Schwanz ein wie in eine warme Decke. Jäger nennen diesen Schwanz Lunte.' },
-  { k: 'wald', t: 'Der Dachs ist ein richtiger Ordnungsfan. Für sein Geschäft gräbt er kleine Toilettengruben ausserhalb seines Baus.' },
-  { k: 'wald', t: 'Ein Eichhörnchen versteckt im Herbst Tausende Nüsse und Samen. Aus den vergessenen Verstecken wachsen später neue Bäume.' },
-  { k: 'wald', t: 'Kopfüber klettern Eichhörnchen einen Baumstamm hinunter. Dafür drehen sie ihre Hinterfüsse einfach nach hinten.' },
+  { k: 'wald', t: 'Ein Fuchs hört eine Maus sogar unter einer dicken Schneedecke. Dann springt er hoch in die Luft und taucht kopfüber in den Schnee.', tier: 'fuchs' },
+  { k: 'wald', t: 'Zum Schlafen wickelt sich der Fuchs in seinen buschigen Schwanz ein wie in eine warme Decke. Jäger nennen diesen Schwanz Lunte.', tier: 'fuchs' },
+  { k: 'wald', t: 'Der Dachs ist ein richtiger Ordnungsfan. Für sein Geschäft gräbt er kleine Toilettengruben ausserhalb seines Baus.', tier: 'dachs' },
+  { k: 'wald', t: 'Ein Eichhörnchen versteckt im Herbst Tausende Nüsse und Samen. Aus den vergessenen Verstecken wachsen später neue Bäume.', tier: 'eichhoernchen' },
+  { k: 'wald', t: 'Kopfüber klettern Eichhörnchen einen Baumstamm hinunter. Dafür drehen sie ihre Hinterfüsse einfach nach hinten.', tier: 'eichhoernchen' },
   { k: 'wald', t: 'Der Tannenhäher versteckt im Herbst Zehntausende Arvennüsschen und findet die meisten wieder, sogar unter dickem Schnee. Aus den übrigen wachsen neue Arven.' },
-  { k: 'wald', t: 'Eulen können ihren Kopf um bis zu 270 Grad drehen, also drei Viertel einer ganzen Umdrehung. Ihre Augen können sie dafür kaum bewegen.' },
-  { k: 'wald', t: 'Fast lautlos gleiten Eulen durch die Nacht. Ihre Federn haben am Rand feine Fransen wie ein Kamm, die das Rauschen der Luft dämpfen.' },
-  { k: 'wald', t: 'Was eine Eule nicht verdauen kann, wie Fell und Knochen, würgt sie als kleines Päckchen wieder heraus. Diese Speiballen heissen Gewölle.' },
-  { k: 'wald', t: 'Fledermäuse rufen im Flug sehr hohe Töne, die wir nicht hören können. Am Echo erkennen sie Insekten und Hindernisse, sogar im Stockdunkeln.' },
-  { k: 'wald', t: 'Als einzige Säugetiere können Fledermäuse richtig fliegen. In der Schweiz gibt es rund 30 Arten, und alle sind geschützt.' },
-  { k: 'wald', t: 'Der Maulwurf hat an den Vorderpfoten eine Art sechsten Finger. Dieser zusätzliche Knochen macht seine Grabschaufeln noch breiter.' },
+  { k: 'wald', t: 'Eulen können ihren Kopf um bis zu 270 Grad drehen, also drei Viertel einer ganzen Umdrehung. Ihre Augen können sie dafür kaum bewegen.', tier: 'eule' },
+  { k: 'wald', t: 'Fast lautlos gleiten Eulen durch die Nacht. Ihre Federn haben am Rand feine Fransen wie ein Kamm, die das Rauschen der Luft dämpfen.', tier: 'eule' },
+  { k: 'wald', t: 'Was eine Eule nicht verdauen kann, wie Fell und Knochen, würgt sie als kleines Päckchen wieder heraus. Diese Speiballen heissen Gewölle.', tier: 'eule' },
+  { k: 'wald', t: 'Fledermäuse rufen im Flug sehr hohe Töne, die wir nicht hören können. Am Echo erkennen sie Insekten und Hindernisse, sogar im Stockdunkeln.', tier: 'fledermaus' },
+  { k: 'wald', t: 'Als einzige Säugetiere können Fledermäuse richtig fliegen. In der Schweiz gibt es rund 30 Arten, und alle sind geschützt.', tier: 'fledermaus' },
+  { k: 'wald', t: 'Der Maulwurf hat an den Vorderpfoten eine Art sechsten Finger. Dieser zusätzliche Knochen macht seine Grabschaufeln noch breiter.', tier: 'maulwurf' },
   { k: 'wald', t: 'Ein Reh ist nicht die Frau vom Hirsch! Rehe und Rothirsche sind zwei verschiedene Tierarten.' },
   { k: 'wald', t: 'Hirsche werfen ihr Geweih jedes Jahr ab und lassen sich ein neues wachsen. Geweihe gehören zu den am schnellsten wachsenden Knochen im Tierreich.' },
   { k: 'wald', t: 'Rehkitze haben fast keinen Eigengeruch und sind im Gras gut versteckt. Findest du eines allein, fass es nicht an, die Mutter ist meist ganz in der Nähe.' },
   { k: 'wald', t: 'Erschrockene Rehe bellen fast wie ein Hund. Jäger nennen das Schrecken.' },
   { k: 'wald', t: 'Spechte hämmern mit bis zu 20 Schlägen pro Sekunde auf das Holz. Im Frühling trommeln sie so auch, um ihr Revier zu markieren.' },
   { k: 'wald', t: 'Der Grünspecht angelt Ameisen mit seiner klebrigen Zunge, die er etwa 10 Zentimeter weit herausstrecken kann. In Ruhe liegt sie um seinen Schädel gewickelt.' },
-  { k: 'wald', t: 'Der Hirschkäfer ist der grösste Käfer Europas. Als Larve lebt er bis zu 8 Jahre im morschen Holz, als Käfer nur wenige Wochen.' },
-  { k: 'wald', t: 'Maikäfer leben 3 bis 4 Jahre als Engerlinge unter der Erde. Darum gibt es bei uns nur alle paar Jahre ein grosses Maikäferjahr.' },
-  { k: 'wald', t: 'Glühwürmchen sind Käfer, die in ihrem Hinterleib kaltes Licht erzeugen. Beim Grossen Glühwürmchen leuchten vor allem die Weibchen, die gar nicht fliegen können.' },
+  { k: 'wald', t: 'Der Hirschkäfer ist der grösste Käfer Europas. Als Larve lebt er bis zu 8 Jahre im morschen Holz, als Käfer nur wenige Wochen.', tier: 'kaefer' },
+  { k: 'wald', t: 'Maikäfer leben 3 bis 4 Jahre als Engerlinge unter der Erde. Darum gibt es bei uns nur alle paar Jahre ein grosses Maikäferjahr.', tier: 'kaefer' },
+  { k: 'wald', t: 'Glühwürmchen sind Käfer, die in ihrem Hinterleib kaltes Licht erzeugen. Beim Grossen Glühwürmchen leuchten vor allem die Weibchen, die gar nicht fliegen können.', tier: 'gluehwuermchen' },
   { k: 'wald', t: 'Die Roten Waldameisen waren 1966 die ersten Insekten, die in der Schweiz unter Schutz gestellt wurden.' },
   { k: 'wald', t: 'Ameisen melken Blattläuse. Sie streicheln sie mit ihren Fühlern, bis diese einen Tropfen süssen Saft abgeben.' },
   { k: 'wald', t: 'Unter dem Waldboden verbinden feine Pilzfäden die Wurzeln vieler Bäume. Pilz und Baum tauschen dabei Wasser, Nährstoffe und Zucker aus.' },
@@ -148,17 +150,17 @@ var FAKTEN = [
   { k: 'tiere', t: 'Beim Seepferdchen bekommen die Männchen die Babys. Sie tragen die Eier in einer Bauchtasche aus.' },
   { k: 'tiere', t: 'Kamele speichern in ihren Höckern kein Wasser, sondern Fett. Trinken können sie trotzdem gewaltig: über 100 Liter in nur etwa 10 Minuten.' },
   { k: 'tiere', t: 'Bienen zeigen ihren Schwestern mit einem Tanz, in welcher Richtung und wie weit entfernt leckere Blüten zu finden sind.' },
-  { k: 'tiere', t: 'Ein kleiner Mistkäfer kann über 1000 Mal sein eigenes Körpergewicht ziehen. Er gilt als das stärkste Insekt der Welt.' },
-  { k: 'tiere', t: 'Manche Mistkäfer orientieren sich nachts an der Milchstrasse, damit sie ihre Kugel schnurgerade wegrollen können.' },
+  { k: 'tiere', t: 'Ein kleiner Mistkäfer kann über 1000 Mal sein eigenes Körpergewicht ziehen. Er gilt als das stärkste Insekt der Welt.', tier: 'kaefer' },
+  { k: 'tiere', t: 'Manche Mistkäfer orientieren sich nachts an der Milchstrasse, damit sie ihre Kugel schnurgerade wegrollen können.', tier: 'kaefer' },
   { k: 'tiere', t: 'Auf jeden Menschen kommen etwa 2,5 Millionen Ameisen. Das haben Forscher im Jahr 2022 ausgerechnet.' },
-  { k: 'tiere', t: 'Die Küstenseeschwalbe fliegt jedes Jahr von der Arktis bis in die Antarktis und zurück. Das sind rund 70\'000 Kilometer.' },
-  { k: 'tiere', t: 'Eine junge Pfuhlschnepfe flog 2022 ohne eine einzige Pause über 13\'000 Kilometer weit, von Alaska bis nach Tasmanien.' },
-  { k: 'tiere', t: 'Mauersegler bleiben bis zu 10 Monate am Stück in der Luft. Sie fressen, trinken und schlafen sogar im Flug.' },
+  { k: 'tiere', t: 'Die Küstenseeschwalbe fliegt jedes Jahr von der Arktis bis in die Antarktis und zurück. Das sind rund 70\'000 Kilometer.', tier: 'gaense' },
+  { k: 'tiere', t: 'Eine junge Pfuhlschnepfe flog 2022 ohne eine einzige Pause über 13\'000 Kilometer weit, von Alaska bis nach Tasmanien.', tier: 'gaense' },
+  { k: 'tiere', t: 'Mauersegler bleiben bis zu 10 Monate am Stück in der Luft. Sie fressen, trinken und schlafen sogar im Flug.', tier: 'gaense' },
   { k: 'tiere', t: 'Koalas schlafen bis zu 20 Stunden am Tag. Ihre Eukalyptusblätter liefern nämlich nur sehr wenig Energie.' },
   { k: 'tiere', t: 'Eisbären haben unter ihrem Fell schwarze Haut. Ihre Haare sind eigentlich durchsichtig und innen hohl.' },
   { k: 'tiere', t: 'Der Pottwal erzeugt die lautesten Töne im ganzen Tierreich. Mit seinen Klicklauten findet er sich in der dunklen Tiefsee zurecht.' },
   { k: 'tiere', t: 'Der Strauss rennt bis zu 70 Kilometer pro Stunde schnell. Sein Auge ist übrigens grösser als sein Gehirn.' },
-  { k: 'tiere', t: 'Vögel sind die heutigen Nachfahren der Dinosaurier. Ein Huhn ist also ein entfernter Verwandter des Tyrannosaurus.' },
+  { k: 'tiere', t: 'Vögel sind die heutigen Nachfahren der Dinosaurier. Ein Huhn ist also ein entfernter Verwandter des Tyrannosaurus.', tier: 'rotkehlchen' },
   { k: 'tiere', t: 'Goldfische haben kein Drei-Sekunden-Gedächtnis. Sie können sich Dinge monatelang merken.' },
   { k: 'tiere', t: 'Das lange Horn des Narwals ist eigentlich ein Zahn. Er wächst spiralförmig durch die Oberlippe und kann fast 3 Meter lang werden.' },
   { k: 'tiere', t: 'Ein Chamäleon kann mit beiden Augen gleichzeitig in verschiedene Richtungen schauen. Seine Zunge kann sogar länger sein als sein ganzer Körper.' },
@@ -192,7 +194,7 @@ var FAKTEN = [
   { k: 'koerper', t: 'Du hast mehr als 600 Muskeln. Der grösste ist der grosse Gesässmuskel, du sitzt also jeden Tag auf ihm.' },
   { k: 'koerper', t: 'Kinder in deinem Alter brauchen etwa 9 bis 12 Stunden Schlaf pro Nacht. Im Schlaf wächst und erholt sich dein Körper.' },
   { k: 'koerper', t: 'Sogar eineiige Zwillinge haben unterschiedliche Fingerabdrücke.' },
-  { k: 'koerper', t: 'Gänsehaut ist ein Überbleibsel aus der Zeit, als unsere Vorfahren noch viel mehr Fell hatten. Aufgestellte Haare hielten sie warm.' },
+  { k: 'koerper', t: 'Gänsehaut ist ein Überbleibsel aus der Zeit, als unsere Vorfahren noch viel mehr Fell hatten. Aufgestellte Haare hielten sie warm.', tier: 'gaense' },
   { k: 'koerper', t: 'Am Morgen bist du etwa 1 Zentimeter grösser als am Abend. Tagsüber werden die Bandscheiben in deinem Rücken ein wenig zusammengedrückt.' },
   { k: 'koerper', t: 'Zahnschmelz ist der härteste Stoff in deinem Körper. Nachwachsen kann er aber nicht, darum lohnt sich das Zähneputzen.' },
   { k: 'koerper', t: 'Schluckauf entsteht, wenn sich dein Zwerchfell plötzlich zusammenzieht. Das Hicks macht deine Stimmritze, die sich dabei blitzschnell schliesst.' },
@@ -431,7 +433,7 @@ var FAKTEN = [
   { k: 'technik', t: 'Das Wort Roboter stammt aus einem Theaterstück von 1920. Es kommt vom tschechischen Wort robota, das heisst schwere Arbeit.' },
   { k: 'technik', t: 'Der Marsrover Curiosity summte sich 2013 zum ersten Jahrestag seiner Landung selbst ein Geburtstagslied, indem er ein Messgerät vibrieren liess.' },
   { k: 'technik', t: 'Bertha Benz unternahm 1888 die erste lange Autofahrt der Welt. Benzin kaufte sie unterwegs in einer Apotheke, denn Tankstellen gab es noch keine.' },
-  { k: 'technik', t: 'Nur 12 Sekunden dauerte 1903 der erste Motorflug der Brüder Wright. Die Strecke war kürzer, als ein grosses Passagierflugzeug heute breit ist.' },
+  { k: 'technik', t: 'Nur 12 Sekunden dauerte 1903 der erste Motorflug der Brüder Wright. Die Strecke war kürzer, als ein grosses Passagierflugzeug heute breit ist.', tier: 'drache' },
   { k: 'technik', t: 'Karl Drais erfand 1817 das Laufrad. Es hatte noch keine Pedale, man stiess sich einfach mit den Füssen vom Boden ab.' },
   { k: 'technik', t: 'Für GPS kreisen rund 30 Satelliten um die Erde. Ein Handy braucht die Signale von mindestens vier davon, um genau zu wissen, wo es ist.' },
   { k: 'technik', t: 'Das Schweizer Solarflugzeug Solar Impulse 2 flog 2015 und 2016 nur mit Sonnenenergie einmal um die ganze Welt.' },
@@ -473,7 +475,7 @@ var FAKTEN = [
   { k: 'kurios', t: 'Auf Rätoromanisch, der vierten Landessprache der Schweiz, sagt man Bun di, wenn man Guten Tag meint.' },
   { k: 'kurios', t: 'Ein Hahn kräht auf Deutsch Kikeriki, auf Französisch Cocorico und auf Englisch Cock-a-doodle-doo.' },
   { k: 'kurios', t: 'Wörter, die man vorwärts und rückwärts gleich liest, heissen Palindrome. Zum Beispiel Rentner, Lagerregal oder Reittier.' },
-  { k: 'kurios', t: 'Das Wort Muskel kommt vom lateinischen musculus und bedeutet Mäuschen. Ein angespannter Muskel erinnerte die Römer wohl an eine Maus unter der Haut.' },
+  { k: 'kurios', t: 'Das Wort Muskel kommt vom lateinischen musculus und bedeutet Mäuschen. Ein angespannter Muskel erinnerte die Römer wohl an eine Maus unter der Haut.', tier: 'maus' },
   { k: 'kurios', t: 'Das Wassereis am Stiel erfand 1905 ein 11-jähriger Junge. Er hatte seinen Saft mit einem Rührstäbchen über Nacht draussen in der Kälte vergessen.' },
   { k: 'kurios', t: 'Früher hiess es, man könne Papier höchstens 7 Mal falten. Im Jahr 2002 faltete die Schülerin Britney Gallivan ein langes Papierband 12 Mal.' },
   { k: 'kurios', t: 'Die grösste Schneefrau der Welt wurde 2008 in den USA gebaut. Sie war über 37 Meter hoch, so hoch wie ein zwölfstöckiges Haus.' },
