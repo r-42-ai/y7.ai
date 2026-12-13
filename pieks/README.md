@@ -47,6 +47,8 @@ hochkant), läuft auch am Computer und auf dem Handy. Der frühere Vokabeltraine
   schon vor dem ersten Start selbst gewählt hat, beginnt mit dieser Wahl. Auf seiner
   Karte zeigt der zweite Chip die letzte Pelajaran, aus der gerade geübt wird (beim
   Französisch die Unité der Klasse), und öffnet sie im Album.
+- **Zählen mit Percik**: Der dritte Chip auf seiner Karte öffnet jederzeit die
+  Sonderlektion mit den Zahlen von null bis tausend (siehe unten).
 - Auch hier gibt es kein Textfeld: Getippt wird auf Kacheln und einer eigenen Tastatur
   mit é è ê à â ç û œ (im Indonesisch ohne Akzente, dafür mit dem Bindestrich für Wörter
   wie kupu-kupu). Am Computer geht alles auch mit der echten Tastatur.
@@ -102,6 +104,43 @@ hochkant), läuft auch am Computer und auf dem Handy. Der frühere Vokabeltraine
 - Seine Zeilen sind deutsch, mit kurzen indonesischen Ausrufen in geschweiften Klammern
   (`'{Wah!} Wie sehe ich aus?'`). Pieks spricht auch in diesem Kurs nur Deutsch.
 
+## Zählen mit Percik
+Eine Sonderlektion im Indonesisch, die immer geht: ohne Tagesgrenze und ohne eine Karte
+des Kurses zu ändern.
+- **Wo**: der dritte Chip «Zählen» auf Perciks Karte (mit rotem Punkt, bis Nea ihn einmal
+  geöffnet hat), «Zählen» im Menü gleich unter «Indonesisch» und der Knopf auf seiner
+  Karte, wenn für heute alles geübt ist.
+- **Sechs Bereiche**: 0–10, 11–19, Zehner, 21–99, 100–999 und «Bis 1000» (alles
+  gemischt), jeder mit bis zu drei Sternen. Die Wahl zeigt «Weiter hier» beim ersten
+  Bereich ohne zwei Sterne; ab zwei Sternen bietet die Schlusskarte den nächsten an.
+- **Eine Runde** (vier bis sechs Minuten): Beim ersten Mal in einem Bereich und nach einer
+  Runde mit einem Stern zählt Percik zuerst vor und sagt die Regel; von 11–19 bis 100–999
+  ist die erste Aufgabe danach eine Detektiv-Frage (eine Zahl nach derselben Regel, die
+  nicht vorkam). Zehn Aufgaben vom Erkennen zum Schreiben, dann «Zähl laut weiter» (nur
+  mit Ton) und die Paare. Alle zehn beim ersten Versuch geben drei Sterne, höchstens zwei
+  Fehler zwei, sonst einen. Sterne gehen nie verloren.
+- **Aufgaben**: zum Zahlwort die Ziffern wählen (gelesen oder gehört), zu den Ziffern das
+  Zahlwort (auch nach Gehör), «Was kommt als Nächstes?» (auch rückwärts und in Zehner-
+  oder Hunderterschritten), legen (0–10), aus Wortkacheln bauen, die Dreher-Falle (21–99:
+  «siebenundvierzig» auf Indonesisch bauen), Pieks' Zettel (stimmt seine Zahl?), schreiben
+  und Diktat. Äpfel wie im Kurs.
+- **Tipps**: Percik erkennt die typischen Fehler: Zahlendreher (32 für 23), -zehn und
+  Zehner verwechselt (30 für 13), satu statt der kurzen Silbe («satu belas»), eine
+  mitgesagte Null («seratus nol lima»), die Reihenfolge, die fehlende Anzahl vor puluh
+  oder ratus, eine verrutschte Stelle, knapp daneben. Sonst gelten die Tipps des Kurses.
+  Eine verpasste Zahl kommt drei bis vier Aufgaben später nochmal, die kniffligen stehen
+  auf der Schlusskarte.
+- **Belohnungen**: Äpfel wie im Kurs, für die fertige Runde 3, mit drei Sternen 5 mehr.
+  Jede Zahl zählt einmal pro Runde fürs Tagesziel. Dazu zwei Erfolge (unten).
+- **Ohne Ton** wird Hören zu Lesen und das Diktat zum Schreiben nach Ziffern, «Zähl laut
+  weiter» fällt weg. Eine Zahl ohne Aufnahme steht da, ist aber nie zu hören.
+- **Speicher**: `nea.igel.zahlen`, nie der Lernstand des Kurses (unten). Ohne Netz geht
+  das Zählen wie der Kurs (`KURS_FILES` in `sw.js`).
+- `indo-zahlen.js` (`ZAHLEN_INDO`) rechnet alles ohne Bildschirm: die Zahlwörter hin und
+  zurück, aus welchen Aufnahmen eine Zahl besteht, Planer, Aufgaben, Diagnose und Stand.
+  `zaehlen.js` zeigt es auf Perciks Bühne. `node pieks/pruefe.mjs` prüft es in der
+  letzten seiner 22 Prüfungen (21).
+
 ## So lernt Nea die Wörter
 1. Aus 210 Einträgen werden 209 **Karten** in 25 Lernzielen. Im Album, im Wörterheft des
    Kurses (Reiter «Französisch»; gibt es nur einen Kurs, heisst er «Wörter»), wählt man,
@@ -150,7 +189,7 @@ Französisch und Indonesisch zusammen.
 - **Äpfel in den Sprachkursen**: je nach Übung 1 bis 4 (Tabelle oben); im zweiten Versuch,
   bei einer Wiederholung und beim freien Üben 1. Wird aus einer Karte eine Erdbeere oder
   eine Rispe (Stufe 3), gibt es 2 dazu, wird sie reif, 5. Eine fertige Runde bringt 3,
-  eine ohne Fehler 5 mehr.
+  eine ohne Fehler 5 mehr (beim Zählen eine mit drei Sternen).
 - Bonus für Serien (5, 10, 15 … in Folge) und für das Tagesziel, in allen Fächern.
 - **Garderobe**: 18 Teile (Krone, Zauberhut, Astronautenhelm, Brille …), von 30 bis 800
   Äpfel. Gekauftes gehört allen; Pieks, Pirouette und Percik haben je ihr eigenes Outfit
@@ -159,14 +198,16 @@ Französisch und Indonesisch zusammen.
   `ITEM_OTTER`).
 - **Ränge**: 13 Ränge nach allen je gesammelten Äpfeln (Laub-Neuling bis Galaktische
   Igel-Meisterin).
-- **Erfolge**: 60 Stück: 27 wie bisher (Serien, Fleiss, Nachteule, alle Tiere entdeckt …),
-  16 fürs Französisch (Erstes Wort, Erste Ernte, Satzbaumeisterin, Partnerlook …) und 17
+- **Erfolge**: 62 Stück: 27 wie bisher (Serien, Fleiss, Nachteule, alle Tiere entdeckt …),
+  16 fürs Französisch (Erstes Wort, Erste Ernte, Satzbaumeisterin, Partnerlook …) und 19
   fürs Indonesisch mit Percik (Erster Keimling, Ohne Spritzer, Doppelt hält besser,
   Dreierpack für Rechnen, Französisch und Indonesisch am selben Tag, Wie Drillinge, wenn
-  alle drei dasselbe tragen …). Die Erfolge eines Kurses stehen erst in der Liste, wenn
-  seine Lehrerin oder sein Lehrer da ist; was nur mit Perciks Stimme geht (Gespitzte
-  Ohren, Plaudertasche), erst mit seinen Aufnahmen, Dreierpack und Wie Drillinge nur mit
-  Pirouette. `node pieks/pruefe.mjs` hält die Zahlen fest (Prüfung 20).
+  alle drei dasselbe tragen …), darunter zwei fürs Zählen: Zahlenfischerin (in allen sechs
+  Bereichen eine Runde, 20 Äpfel) und Tausendsassa (überall drei Sterne, 50 Äpfel). Die
+  Erfolge eines Kurses stehen erst in der Liste, wenn seine Lehrerin oder sein Lehrer da
+  ist; was nur mit Perciks Stimme geht (Gespitzte Ohren, Plaudertasche), erst mit seinen
+  Aufnahmen, Dreierpack und Wie Drillinge nur mit Pirouette, die zwei des Zählens nur, wenn
+  es das Zählen gibt. `node pieks/pruefe.mjs` hält die Zahlen fest (Prüfung 20).
 - **Tagesziel**: Ring oben rechts, im Elternbereich einstellbar (5–30 Aufgaben oder
   Wörter). In den Sprachkursen zählt jede Karte einmal pro Runde.
 
@@ -228,6 +269,9 @@ Französisch und Indonesisch zusammen.
   jonglieren) und die Bilder vom Reis
 - `indo.js` das Indonesisch (`KURS_INDO`): Perciks erstes Treffen, die Stufen als Reis,
   seine Tipps und Erfolge
+- `indo-zahlen.js` die Zahlwörter bis tausend und das Zählen ohne Bildschirm
+  (`ZAHLEN_INDO`) · `zaehlen.js`, `zaehlen.css` die Sonderlektion Zählen mit Percik
+  (`Zaehlen`)
 - `audio/` die Aufnahmen · `make-audio.mjs` erzeugt sie
 - `sw.js` und `manifest.webmanifest`: installierbar und offline nutzbar
 
@@ -235,8 +279,9 @@ Kein Build-Schritt, keine Abhängigkeiten: Alles sind Skripte, die `index.html` 
 nach lädt. Fehlt eine Datei, die nur ein Kurs braucht (beim Französisch `franz-texte.js`
 und `hoernchen.js`, beim Indonesisch `indo-vokabeln.js`, `indo-texte.js`, `otter.js` und
 `indo.js`), fehlt nur dieser Kurs: Mathe und der andere Kurs laufen wie immer, seine
-Karte bleibt verborgen. `vokabeln.js`, `lernen.js`, `uebungen.js` und `franz.js` brauchen
-beide. Im Code heisst das Eichhörnchen `hoernchen` oder `h`, der Otter `otter` oder `o`;
+Karte bleibt verborgen. Fehlt `indo-zahlen.js` oder `zaehlen.js`, fehlt nur das Zählen.
+`vokabeln.js`, `lernen.js`, `uebungen.js` und `franz.js` brauchen beide. Im Code heisst
+das Eichhörnchen `hoernchen` oder `h`, der Otter `otter` oder `o`;
 ihre Namen stehen nur in `HOERNCHEN` und `OTTER` in `texte.js` (mit der Aussprache für
 die deutsche Stimme: «Piruett», «Pertschik»), dazu von Hand in `index.html`, in
 `manifest.webmanifest` und in dieser Datei. Die Kurse heissen im Code `franz` und `indo`
@@ -255,6 +300,11 @@ ein Kurs braucht:
   Lehrer, die Szene des ersten Treffens, die Texte und ihre Vorsilben (`h_`/`p_` bei ihr,
   `o_`/`pi_` bei ihm), Stufen, Tipps und Erfolge. Den Kurs-Bildschirm gibt es nur einmal
   (`Buehne`): Er gehört dem Kurs, der gerade unterrichtet.
+- **Sonderlektion**: `K.lektion` nennt eine Lektion, die auf der Bühne des Kurses läuft,
+  mit seinem Lehrer und seinen Werkzeugen, aber ohne seinen Lernstand. Beim Otter ist es
+  das Zählen (`Zaehlen`, ein Getter, der nachsieht, ob seine Dateien geladen sind), das
+  Französisch hat keine. `Kurs(K)` gibt ihr den Chip, den Eintrag im Menü, den Knopf auf
+  der leeren Karte, die Zeile für die Eltern, das Zurücksetzen und ihre Erfolge.
 - **App**: `FIGUREN` (Pieks `p`, Pirouette `h`, Percik `o`) und `KURSE` (`fr`, `indo`) in
   `app.js`. Lichtung, Album, Garderobe, Erfolge, Elternbereich, Menü und Tasten gehen
   über diese Listen. `geladen()` nennt den letzten `const` jeder Datei des Kurses; fehlt
@@ -275,8 +325,8 @@ ein Kurs braucht:
   selbst dazu.
 - Installiert startet sie im Vollbild und läuft auch ohne Internet: Der Service Worker
   (`sw.js`) speichert die App und holt nach dem Start alles, was oft gebraucht wird:
-  die Sätze von Pieks, den Besuchern, Pirouette und Percik und alle Vokabeln. Fakten
-  kommen beim ersten Hören dazu.
+  die Sätze von Pieks, den Besuchern, Pirouette und Percik, alle Vokabeln und die
+  Zahlwörter des Zählens. Fakten kommen beim ersten Hören dazu.
 - Geholt wird nur, was in `audio/vorhanden.json` steht. Ohne Netz gilt eine Aufnahme,
   die nicht gespeichert ist, einfach als fehlend: Die App zeigt dann den Text.
 - Seite, Skripte und `vorhanden.json` kommen zuerst aus dem Netz, damit Änderungen
@@ -288,9 +338,10 @@ ein Kurs braucht:
   gelten als «kein Netz», dann versucht es der nächste Start wieder.
 - Eine neue Datei der App gehört auch in `FILES` in `sw.js`, sonst fehlt sie ohne Netz,
   bis sie einmal online geladen wurde. Aber erst, wenn es sie auf dem Server gibt: Fehlt
-  eine, scheitert die ganze Installation. Die Dateien des Otters und seines Kurses stehen
-  darum in `KURS_FILES`: Sie kommen einzeln in den Speicher, und fehlt eine, installiert
-  sich der Service Worker trotzdem; die App lässt das Indonesisch dann weg.
+  eine, scheitert die ganze Installation. Die Dateien des Otters und seines Kurses mit dem
+  Zählen stehen darum in `KURS_FILES`: Sie kommen einzeln in den Speicher, und fehlt eine,
+  installiert sich der Service Worker trotzdem; die App lässt das Indonesisch dann weg,
+  ohne `indo-zahlen.js` oder `zaehlen.js` nur das Zählen.
 
 ## Vertonung (ElevenLabs)
 Gesprochen wird nur Aufgenommenes. `make-audio.mjs` kennt drei Stimmen:
@@ -321,8 +372,15 @@ Gesprochen wird nur Aufgenommenes. `make-audio.mjs` kennt drei Stimmen:
   Stücke), `otter` (seine), `wort` (209 Einträge, wie sie beim Kennenlernen klingen),
   `form` (78 einzelne Formen, nach denen die Aufgaben fragen), `langsam` (258 davon
   nochmal langsam: alles mit mehr als einem Wort), dann dasselbe auf Indonesisch:
-  `iwort` (223), `iform` (2), `ilangsam` (55), zuletzt `fakt`. Vokabeln werden mit
-  Tempo 0.85 gesprochen, langsame mit 0.7, alles andere mit 1.
+  `iwort` (223), `iform` (2), `ilangsam` (55), dazu `izahl` (die Zahlwörter des Zählens),
+  zuletzt `fakt`. Vokabeln und Zahlwörter werden mit Tempo 0.85 gesprochen, langsame mit
+  0.7, alles andere mit 1.
+- **Zahlen** sind alle am Stück aufgenommen, 0 bis 1000, zusammen 1001
+  (`ZAHLEN_INDO.alleZahlClips`). 17 davon sind dieselbe Datei wie ihre Vokabel aus
+  Pelajaran 2, die übrigen 984 sind `izahl`. Aus zwei Stücken zusammengesetzt («tiga ratus»
+  und «empat puluh lima») klang 345 wie zwei Teile: Die Stimme sinkt am Ende des ersten
+  Stücks ab. Langsam spielt die App eine Zahl aus denselben Aufnahmen Stück für Stück
+  (`ZAHLEN_INDO.langsam`): Hunderter, Zehner und Einer einzeln.
 - Jede Aufnahme bekommt einen gedachten Satz davor mit, der nicht gesprochen wird
   («Elle dit en français : …», «Dia berkata dalam bahasa Indonesia: …»). Er legt Sprache
   und Ton fest. Lehnt ElevenLabs ihn ab, wird einmal ohne ihn aufgenommen; das Skript
@@ -331,11 +389,25 @@ Gesprochen wird nur Aufgenommenes. `make-audio.mjs` kennt drei Stimmen:
   Stimme hängte den ersten Laut dieses Satzes an die Aufnahme, mal deutlich hörbar («s»
   von «Sekarang …», «k» von «Kamu …»), mal leise nach einer Pause («h», «l»). Ohne Satz
   danach ist nichts davon messbar. Bei einer neuen Stimme zuerst ohne Satz danach probieren.
-- Zusammen sind das 2596 Aufnahmen: 1169 von Pieks, 855 von Pirouette (310 Stücke und 545
-  Vokabeln: 209 + 78 + 258) und 572 von Percik (292 Stücke und 280 Vokabeln: 223 + 2 +
-  55). Bis Percik dazukam, waren es 1776; mit ihm kamen 52 Sätze von Pieks dazu (was er
-  im Indonesisch sagt und die Namen der neuen Erfolge), im Dezember 2026 noch 196 (194 Fakten
-  zu den Besuchern und zwei Sätze, wenn alle gesammelt sind).
+- Ab und zu bricht eine Aufnahme mitten im letzten Laut ab (zwei der 891 Zahlen über
+  hundert, «tiga ratus dua» und «tiga ratus tujuh puluh satu»): Die Stimme bleibt bis
+  zuletzt laut, danach kommt keine Stille. Bei langen Zahlen macht die Stimme manchmal
+  mitten drin eine Pause (20 der 891, 0,17 bis 0,36 s, meist nach «ratus»); die
+  Zahlwörter bis hundert haben höchstens 0,14 s. Nach jeder Aufnahme darum die Enden und
+  die längste Pause messen; eine solche Datei löschen und das Skript nochmal starten. Die
+  zweite Aufnahme war fast immer gut, eine Zahl brauchte drei.
+- Zweimal stimmte der Inhalt nicht: «tujuh ratus tujuh puluh tujuh» endete auf einem
+  verwaschenen «tiga», in «sembilan ratus tujuh puluh sembilan» steckte ein Laut zu viel.
+  Gefunden hat das ein Vergleich jeder Zahl mit den anderen neuen Aufnahmen, die dieselben
+  Wörter haben: gleiche Stimme, gleiches Tempo, also klingt dasselbe Wort überall gleich,
+  und ein Wort, das seinen Geschwistern nicht gleicht, fällt auf.
+- Zusammen sind das 3638 Aufnahmen: 1176 von Pieks, 855 von Pirouette (310 Stücke und 545
+  Vokabeln: 209 + 78 + 258) und 1607 von Percik (343 Stücke und 1264 Vokabeln und Zahlen:
+  223 + 2 + 55 + 984). Bis Percik dazukam, waren es 1776; mit ihm kamen 52 Sätze von Pieks
+  dazu (was er im Indonesisch sagt und die Namen der neuen Erfolge), im Dezember 2026 noch
+  196 (194 Fakten zu den Besuchern und zwei Sätze, wenn alle gesammelt sind), dann 151 mit
+  dem Zählen (7 Sätze von Pieks, 51 Stücke von Percik, 93 Zahlwörter) und die 891 Zahlen
+  über hundert, die bis dahin aus zwei Stücken zusammengesetzt waren.
 
 Ablauf:
 1. Texte ergänzen: `texte.js`, `fakten.js`, `franz-texte.js`, `indo-texte.js`,
@@ -392,4 +464,9 @@ geht nie durch diese Regeln.
   lässt die anderen ganz. Im Elternbereich je Kurs: Übersicht nach Stufen, «Neue Wörter
   pro Tag» und «Französisch-Fortschritt löschen» oder «Indonesisch-Fortschritt löschen»
   (Äpfel, Auswahl und der andere Kurs bleiben).
+- Das Zählen hat seinen eigenen Speicher `nea.igel.zahlen` (Sterne je Bereich, knifflige
+  Zahlen, was Percik schon erklärt hat) und liest oder schreibt nie `nea.igel.indo` oder
+  `nea.igel.franz`. Beim Indonesisch im Elternbereich steht eine Zeile dazu («Zählen mit
+  Percik: 9 von 18 Sternen · zuletzt 21–99 · knifflig: 13, 30, 47»), und «Indonesisch-
+  Fortschritt löschen» löscht auch ihn. In der Tages-Statistik zählt es zum Indonesisch.
 - Alles nur im Browser (localStorage), pro Gerät & Browser, kein Cloud-Sync.

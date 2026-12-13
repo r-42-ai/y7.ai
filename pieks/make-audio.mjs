@@ -6,9 +6,11 @@
  *      im Französisch und im Indonesisch sagt (franz-texte.js, indo-texte.js)
  *   h  das Hörnchen: ihre Zeilen und alle französischen Vokabeln (franz-texte.js,
  *      vokabeln.js)
- *   o  der Otter: seine Zeilen und alle indonesischen Vokabeln (indo-texte.js,
- *      indo-vokabeln.js). Fehlt indo-texte.js, gibt es ihn noch nicht. Solange in STIMMEN
- *      keine Stimme für ihn steht, werden seine Aufnahmen übersprungen und gemeldet.
+ *   o  der Otter: seine Zeilen, alle indonesischen Vokabeln und die Zahlwörter des
+ *      Zählens (indo-texte.js, indo-vokabeln.js, indo-zahlen.js). Fehlt indo-texte.js,
+ *      gibt es ihn noch nicht; fehlt indo-zahlen.js, fehlen nur die Zahlwörter. Solange
+ *      in STIMMEN keine Stimme für ihn steht, werden seine Aufnahmen übersprungen und
+ *      gemeldet.
  *
  * Der Dateiname ist ein Prüfwert über den gesprochenen Text (kennung() in texte.js). Bei
  * den Lehrern steht davor, was es ist (clipDatei(), LEHRER in texte.js): beim Hörnchen
@@ -26,7 +28,7 @@
  *                      und löscht nichts
  *   --aufraeumen       verwaiste Dateien löschen
  *   --nur <gruppe>     nur pieks, besuch, hoernchen, otter, wort, form, langsam, iwort,
- *                      iform, ilangsam oder fakt
+ *                      iform, ilangsam, izahl oder fakt
  *   --stimme p|h|o     nur Pieks, nur das Hörnchen oder nur den Otter
  *   --voice <id>       andere Stimme für --stimme (Standard: STIMMEN unten). So spricht
  *                      auch der Otter, solange er dort noch keine hat.
@@ -44,9 +46,9 @@
  *                      gewählt: --probe 20 --probe-ordner ~/probe --stimme o --voice <id>.
  *
  * Reihenfolge: Pieks, Besucher, Hörnchen, Otter, die französischen Vokabeln (Einträge,
- * Formen, langsam), dann die indonesischen, zuletzt die Fakten. Reicht das Kontingent
- * nicht, fehlt also zuerst, was die App am ehesten entbehren kann: Was fehlt, zeigt sie
- * einfach ohne Ton. Nochmal starten macht weiter.
+ * Formen, langsam), dann die indonesischen und die Zahlwörter des Zählens, zuletzt die
+ * Fakten. Reicht das Kontingent nicht, fehlt also zuerst, was die App am ehesten
+ * entbehren kann: Was fehlt, zeigt sie einfach ohne Ton. Nochmal starten macht weiter.
  *
  * Der Schlüssel kommt nur aus der Umgebung und landet nie im Repo. Gebraucht wird nur
  * die Sprachausgabe (text-to-speech), keine andere Schnittstelle.
@@ -81,7 +83,7 @@ const STIMMEN = { p: 'egBwWoDtXGCSMgwiS3vn', h: 'KmqhNPEmmOndTBOPk4mJ', o: 'd15j
 const STIMME_NAME = { p: 'Pieks', h: 'Hörnchen', o: 'Otter' };
 const MODELL = 'eleven_multilingual_v2';
 const GLEICHZEITIG = 3;
-const REIHE = ['pieks', 'besuch', 'hoernchen', 'otter', 'wort', 'form', 'langsam', 'iwort', 'iform', 'ilangsam', 'fakt'];
+const REIHE = ['pieks', 'besuch', 'hoernchen', 'otter', 'wort', 'form', 'langsam', 'iwort', 'iform', 'ilangsam', 'izahl', 'fakt'];
 // Gemessen am 8.12.2026: ElevenLabs verrechnete 20691 Credits für 19810 Zeichen
 const CREDITS_PRO_ZEICHEN = 1.05;
 // Langsame Vokabeln sind immer so langsam, egal was ihre Liste sagt: Eine langsame

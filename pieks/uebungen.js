@@ -466,15 +466,18 @@ const Uebungen = (() => {
     luecke: { cap: 'Welches Wort fehlt?', klein: a => a.de, optFr: true },
   };
 
+  // Eine Aufgabe, die nicht aus Lernen kommt (die Sonderlektion Zählen), darf ihre eigene Überschrift mitbringen
+  // (a.cap: hier, bei den Kacheln, beim Kennenlernen und beim Nachsprechen) und hier auch die kleine Zeile
+  // (a.klein, als Text). Lernen setzt beides nie: Für die Kurse bleibt alles, wie es war.
   function wahlBauen(a) {
     const w = WAHL[a.uebung];
     const optionen = a.optionen || [];
     const mitTon = w.ton && a.ton !== false && a.clip;
     const gross = w.gross ? w.gross(a) : (w.ohneTon && !mitTon ? w.ohneTon(a) : '');
     vorgabeBauen({
-      cap: typeof w.cap === 'function' ? w.cap(lauf.kurs) : w.cap, ton: w.ton, fr: !!w.fr,
+      cap: a.cap || (typeof w.cap === 'function' ? w.cap(lauf.kurs) : w.cap), ton: w.ton, fr: !!w.fr,
       gross: gross ? esc(gross) : '',
-      klein: w.klein ? esc(w.klein(a)) : '',
+      klein: a.klein != null ? esc(a.klein) : (w.klein ? esc(w.klein(a)) : ''),
     });
     if (a.uebung === 'luecke') $('frAntwort').innerHTML = plaetzeHTML(a.plaetze || [], { reihe: 'satz' });
 
@@ -638,7 +641,7 @@ const Uebungen = (() => {
   }
 
   function kennenBauen(a) {
-    wortKarte(a, 'Zum Kennenlernen', true);
+    wortKarte(a, a.cap || 'Zum Kennenlernen', true);
     const feld = feldArt('nur-weiter');
     feld.innerHTML = '<button type="button" class="fr-option breit" id="frIchSags">Ich sag’s!</button>';
     const knopf = $('frIchSags');
@@ -668,7 +671,7 @@ const Uebungen = (() => {
   }
 
   function echoBauen(a) {
-    wortKarte(a, 'Sprich nach', false);
+    wortKarte(a, a.cap || 'Sprich nach', false);
     const feld = feldArt('nur-weiter');
     feld.innerHTML = '<button type="button" class="fr-option breit" id="frGesagt">Gesagt!</button>';
     const knopf = $('frGesagt');
@@ -913,8 +916,8 @@ const Uebungen = (() => {
     // Nach dem Ohr werden nur Sätze geordnet; ohne Aufnahme steht das Deutsche gross da
     const nachOhr = a.uebung === 'ordnen' && a.vorgabe === 'ton' && a.ton !== false && !!a.clip;
     vorgabeBauen({
-      cap: a.uebung === 'bauen' ? 'Baue den Satz' : woerter ? (nachOhr ? 'Ordne, was du hörst' : 'Ordne die Wörter')
-        : a.lueckenwort ? 'Lege das fehlende Wort' : 'Lege das Wort',
+      cap: a.cap || (a.uebung === 'bauen' ? 'Baue den Satz' : woerter ? (nachOhr ? 'Ordne, was du hörst' : 'Ordne die Wörter')
+        : a.lueckenwort ? 'Lege das fehlende Wort' : 'Lege das Wort'),
       ton: nachOhr ? 'gross' : '',
       gross: nachOhr ? '' : esc(a.de || ''),
       klein: nachOhr ? esc(a.de || '') : '',

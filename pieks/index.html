@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="otter.css">
 <link rel="stylesheet" href="uebungen.css">
 <link rel="stylesheet" href="franz.css">
+<link rel="stylesheet" href="zaehlen.css">
 </head>
 <body class="tag herbst">
 
@@ -316,6 +317,8 @@
           <div class="franz-chips">
             <button type="button" class="franz-chip" id="indoWoerterBtn">Wörter</button>
             <button type="button" class="franz-chip" id="indoAuswahlBtn">Auswahl</button>
+            <!-- Die Sonderlektion Zählen: zaehlen.js zeigt den Chip, sobald es sie gibt -->
+            <button type="button" class="franz-chip zl-chip" id="indoZaehlenBtn" hidden aria-label="Zählen üben">Zählen</button>
           </div>
         </div>
       </div>
@@ -467,7 +470,10 @@
 <!-- Einen Kurs gibt es nur, wenn alle seine Dateien ganz geladen sind (KURSE in app.js): Französisch mit
      franz-texte.js und hoernchen.js, Indonesisch mit indo-vokabeln.js, indo-texte.js, otter.js und indo.js,
      beide mit vokabeln.js, lernen.js, uebungen.js und franz.js (dort steht Kurs, der Bau jedes Kurses).
-     Fehlt eine Datei nur eines Kurses, laufen Pieks und der andere Kurs weiter. -->
+     Fehlt eine Datei nur eines Kurses, laufen Pieks und der andere Kurs weiter. Perciks Sonderlektion Zählen
+     braucht dazu indo-zahlen.js und zaehlen.js, ihr Aussehen steht in zaehlen.css. Fehlt eine der beiden
+     Dateien, fehlt nur die Lektion (KURS_INDO.lektion in indo.js). zaehlen.js steht vor app.js: Das richtet
+     beim Laden jeden Kurs ein, und nur eine Lektion, die es dann schon gibt, bekommt ihren Chip. -->
 <script src="aufgaben.js"></script>
 <script src="texte.js"></script>
 <script src="fakten.js"></script>
@@ -475,6 +481,7 @@
 <script src="indo-vokabeln.js"></script>
 <script src="franz-texte.js"></script>
 <script src="indo-texte.js"></script>
+<script src="indo-zahlen.js"></script>
 <script src="lernen.js"></script>
 <script src="grafik.js"></script>
 <script src="hoernchen.js"></script>
@@ -482,6 +489,7 @@
 <script src="uebungen.js"></script>
 <script src="franz.js"></script>
 <script src="indo.js"></script>
+<script src="zaehlen.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

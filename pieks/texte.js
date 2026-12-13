@@ -801,6 +801,11 @@ const ERFOLGE = {
   // gesprochen hat, weiss die App nicht). Nachsprechen gibt es nur mit seinen Aufnahmen, vorher ist
   // der Erfolg nicht zu erreichen: bis dahin ausblenden.
   indo_plauder: { name: 'Plaudertasche', text: '20-mal beim Nachsprechen mitgemacht.', bonus: 15 },
+  // Sonderlektion Zählen (zaehlen.js): jeder Zahlenbereich einmal fertig gezählt. Ohne die Lektion nicht in der
+  // Liste (KURS_INDO.erfolge.versteckt).
+  indo_zahlen: { name: 'Zahlenfischerin', text: 'In allen sechs Zahlenbereichen eine Zählrunde geschafft.', bonus: 20 },
+  // Jeder Zahlenbereich mit drei Sternen: eine Runde, in der jede der zehn Aufgaben beim ersten Versuch klappte
+  indo_tausend: { name: 'Tausendsassa', text: 'In allen sechs Zahlenbereichen drei Sterne.', bonus: 50 },
 };
 
 /* =====================================================================

@@ -92,6 +92,28 @@ const KURS_INDO = (() => {
     await Promise.all([spritzen(t.svg.held, heldSVG), pause(1200)]);
   }
 
+  // Die Sonderlektion Zählen (indo-zahlen.js, zaehlen.js): auf seiner Bühne, ohne seinen Lernstand. Fehlt eine
+  // der Dateien oder bricht sie beim Laden ab (dann wirft schon typeof), gibt es sie nicht: weder Chip noch
+  // Menü-Eintrag, Knopf auf der leeren Karte, Zeile für die Eltern oder ihre Erfolge. Der Kurs läuft weiter.
+  function zaehlLektion() {
+    try { return typeof Zaehlen !== 'undefined' && Zaehlen.da() ? Zaehlen : null; } catch (e) { return null; }
+  }
+  // Ihre beiden Erfolge (texte.js ERFOLGE). Nur diese darf sie melden: Ein anderer Name aus ihr gewönne sonst
+  // einen Erfolg des Kurses oder des Rechnens. Wie die übrigen Bedingungen läuft das in jedem pruefeErfolge,
+  // auch nach jeder Rechenaufgabe: Was scheitert, gilt einfach nicht.
+  const ZAEHL_ERFOLGE = ['indo_zahlen', 'indo_tausend'];
+  function zaehlErfolge() {
+    const m = zaehlLektion(), bed = {};
+    if (!m) return bed;
+    try {
+      const e = m.erfolge() || {};
+      for (const id of ZAEHL_ERFOLGE) bed[id] = !!e[id];
+    } catch (err) {
+      return {};
+    }
+    return bed;
+  }
+
   return {
     key: 'indo',                  // Kurs in franz.js und app.js (Menü, data-kurs, Zurücksetzen), nie 'id'
     fach: 'indo',                 // Anteil in der Tages-Statistik neben fr
@@ -101,6 +123,8 @@ const KURS_INDO = (() => {
     tab: 'indo',                  // Reiter im Album ('indo', 'indo:i2'); 'woerter' gehört dem Französisch
     get V() { return VOK_INDO; },
     get lernen() { return L(); },
+    // Seine Sonderlektion (Kurs in franz.js: Chip, Menü, leere Karte, Eltern, Erfolge), null ohne sie
+    get lektion() { return zaehlLektion(); },
     lehrer: {
       wer: 'o',                   // Sprecher in app.js (FIGUREN.o)
       svg: () => otterSVG(),
@@ -211,8 +235,11 @@ const KURS_INDO = (() => {
       // «Wie Drillinge»: Pieks, er (anO) und seine Freundin (anH) tragen auf einem Platz dasselbe
       partner: 'anO',
       partnerMit: ['anH'],
-      // Heute gerechnet, Französisch und Indonesisch geübt (rechnenVon in app.js: ohne die Anteile der Kurse)
-      mehr: t => ({ indo_drei: (+t.fr || 0) > 0 && (+t.indo || 0) > 0 && rechnenVon(t) > 0 }),
+      // Heute gerechnet, Französisch und Indonesisch geübt (rechnenVon in app.js: ohne die Anteile der Kurse);
+      // dazu die beiden des Zählens, wie die Lektion sie zählt
+      mehr: t => Object.assign({ indo_drei: (+t.fr || 0) > 0 && (+t.indo || 0) > 0 && rechnenVon(t) > 0 }, zaehlErfolge()),
+      // Die beiden Erfolge des Zählens: ohne die Lektion nicht in der Liste
+      versteckt: id => ZAEHL_ERFOLGE.includes(id) && !zaehlLektion(),
       // Beide brauchen seine Freundin (FIGUREN.h): Fehlt ihr Kurs, stehen sie nicht in der Liste und gelten nicht
       mitFigur: { indo_drei: 'h', indo_partner: 'h' },
       // Ohne seine Aufnahmen nicht zu erreichen (Hör-Aufgaben werden zu Lese-Aufgaben, Nachsprechen gibt es

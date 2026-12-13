@@ -13,6 +13,13 @@ try {
 } catch (e) {
   // ohne den Otter
 }
+// Die Zahlwörter des Zählens für INDO_TEXTE.alleIndoClips(), in einem eigenen try: Fehlt die Datei oder
+// bricht sie ab, fehlt nur das Zählen, der Otter und sein Kurs bleiben. Liefert ZAHLEN_INDO.
+try {
+  importScripts('indo-zahlen.js');
+} catch (e) {
+  // ohne das Zählen
+}
 
 // Bei neuen Texten genügt es, die «Stand»-Zeile zu ändern: dann holt der neue
 // Service Worker die fehlenden Aufnahmen nach, ohne alles neu zu laden.
@@ -20,7 +27,7 @@ try {
 // andere Stimme), stattdessen CACHE hochzählen: Aufnahmen kommen zuerst aus dem
 // Speicher, ohne neuen CACHE spielten Geräte für immer die alte Fassung. Das wirft
 // alle vorgeladenen Aufnahmen weg; der nächste Start holt sie neu.
-// Stand: 194 neue Fakten zu den Besuchern, 2596 Aufnahmen (Lucy Fennek, Lucie und Kak Ceria)
+// Stand: Alle Zahlen am Stück, 3638 Aufnahmen (Lucy Fennek, Lucie und Kak Ceria)
 const CACHE = 'pieks-v1';
 // Die Seite und alles, was sie lädt, in der Reihenfolge von index.html, ohne den Otter (KURS_FILES). addAll
 // ist ganz oder gar nicht: Fehlt eine dieser Dateien auf dem Server, scheitert die Installation, darum steht
@@ -51,17 +58,20 @@ const FILES = [
   'icon-maskable-512.png',
   'audio/vorhanden.json',
 ];
-// Der Otter und sein Kurs, auch in der Reihenfolge von index.html. Sie dürfen fehlen wie oben beim
-// importScripts: Jede kommt einzeln in den Speicher, und fehlt eine (oder ist sie nicht mit hochgeladen),
-// installiert sich der Service Worker trotzdem. Die Seite lässt das Indonesisch dann weg
-// (KURSE.indo.geladen in app.js); Pieks und das Französisch laufen wie bisher, auch ohne Netz.
-const KURS_FILES = ['otter.css', 'indo-vokabeln.js', 'indo-texte.js', 'otter.js', 'indo.js'];
+// Der Otter und sein Kurs mit dem Zählen, auch in der Reihenfolge von index.html. Sie dürfen fehlen wie
+// oben beim importScripts: Jede kommt einzeln in den Speicher, und fehlt eine (oder ist sie nicht mit
+// hochgeladen), installiert sich der Service Worker trotzdem. Die Seite lässt das Indonesisch dann weg
+// (KURSE.indo.geladen in app.js), ohne indo-zahlen.js oder zaehlen.js nur das Zählen; Pieks und das
+// Französisch laufen wie bisher, auch ohne Netz.
+const KURS_FILES = ['otter.css', 'zaehlen.css', 'indo-vokabeln.js', 'indo-texte.js', 'indo-zahlen.js', 'otter.js', 'indo.js',
+  'zaehlen.js'];
 // Vorab nur, was oft gebraucht wird, das Wichtigste zuerst: Pieks, die Besucher, das
 // Hörnchen und der Otter, dann die Vokabeln, erst die französischen (Einträge, Formen,
-// langsame Fassungen), dann die indonesischen. Fakten kommen beim ersten Hören in den
-// Speicher. Die Gruppen wie REIHE in make-audio.mjs, ohne die Fakten.
+// langsame Fassungen), dann die indonesischen und die Zahlwörter des Zählens. Fakten kommen
+// beim ersten Hören in den Speicher. Die Gruppen wie REIHE in make-audio.mjs, ohne die
+// Fakten: Eine Gruppe, die hier fehlt, käme vor alle anderen (indexOf −1).
 const AUDIO = (() => {
-  const reihe = ['pieks', 'besuch', 'hoernchen', 'otter', 'wort', 'form', 'langsam', 'iwort', 'iform', 'ilangsam'];
+  const reihe = ['pieks', 'besuch', 'hoernchen', 'otter', 'wort', 'form', 'langsam', 'iwort', 'iform', 'ilangsam', 'izahl'];
   // Die Aufnahmen des Otters nur, wenn indo-texte.js ganz geladen ist: Erst dann gibt es
   // INDO_TEXTE (eine function gäbe es auch nach einem Abbruch), sonst wirft schon das Lesen
   let otter = [];

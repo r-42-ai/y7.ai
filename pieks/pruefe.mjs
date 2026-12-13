@@ -6,7 +6,9 @@
  * Prüfungen 0 bis 9 sehen das Französisch, 10 bis 19 dasselbe für Perciks
  * Indonesisch (indo-vokabeln.js, Lernen.kurs), 20 alle Kurse zusammen:
  * Aufnahmen (auch indo-texte.js, wo es da ist), Stimmen, die Erfolge und die
- * Namen, die sich die Skripte im Browser und im Service Worker teilen.
+ * Namen, die sich die Skripte im Browser und im Service Worker teilen. 21
+ * Perciks Sonderlektion Zählen: Zahlwörter, Planer, Aufgaben, Diagnose und
+ * Stand (indo-zahlen.js) und die Namen der Listen, die zaehlen.js ruft.
  *
  * Nutzung:
  *   node pieks/pruefe.mjs        Ende 0 = alles stimmt, sonst 1 und eine Liste
@@ -3830,6 +3832,15 @@ indoPruefung(19, 'Zähler (Indonesisch): doppel und echo für Perciks Erfolge, d
 
 /* ---------- 20 · Alle Kurse zusammen ---------- */
 
+// Die Sonderlektion Zählen (indo-zahlen.js), sobald es sie gibt: 20 nimmt ihre Zahlwörter zu den Aufnahmen
+// des Otters, 21 prüft sie ganz. Bricht die Datei beim Laden ab, sagt 21 warum, und die übrigen laufen.
+let ZAHL = null, ZAHL_FEHLER = null;
+try {
+  ZAHL = require('./indo-zahlen.js');
+} catch (err) {
+  ZAHL_FEHLER = err;
+}
+
 // Die Namen, die ein klassisches Skript auf oberster Ebene anlegt, ohne es auszuführen: Vor seinem ersten
 // Satz steht ein throw. Angelegt wird trotzdem alles: var und function stehen dann am Global, let, const
 // und class in ihrer toten Zone, wo schon typeof wirft.
@@ -3925,12 +3936,14 @@ pruefung(20, 'Alle Kurse zusammen: Aufnahmen ohne doppelte Datei, getrennte Stim
     if (/[{}]/.test(c.s)) melde('Platzhalter oder Klammer in einer Aufnahme: ' + c.v + ' «' + c.s + '»');
     if (!/\p{L}/u.test(c.s)) melde('Aufnahme ohne Buchstaben: ' + c.v + ' «' + c.s + '»');
   }
-  // Die indonesischen Vokabeln sind genau die Aufnahmen, die VOK_INDO.vokabelClip gibt
+  // Die indonesischen Vokabeln sind genau die Aufnahmen, die VOK_INDO.vokabelClip gibt, und die Zahlwörter
+  // des Zählens (ZAHLEN_INDO.alleZahlClips), sobald es indo-zahlen.js gibt
   if (I && INDO) {
     const soll2 = new Set(), vk = INDO.v.vokabelClip;
     for (const e of INDO.v.VOKABELN) {
       for (const c of [vk(e), vk(e, undefined, 0, true), ...e.teile.flatMap((t, i) => t.fr.flatMap((f, j) => [vk(e, i, j), vk(e, i, j, true)]))]) if (c) soll2.add(c.v + ' ' + c.s);
     }
+    if (ZAHL) for (const c of ZAHL.alleZahlClips()) soll2.add(c.v + ' ' + c.s);
     soll('indonesische Vokabeln', sortiert([...new Set(clips.filter(c => c.v === 'i' || c.v === 'il').map(c => c.v + ' ' + c.s))]), sortiert([...soll2]));
   }
   // Keine verwaiste Aufnahme: Was in audio/vorhanden.json steht, sagt noch jemand. Fehlt sie hier, ist
@@ -3943,11 +3956,12 @@ pruefung(20, 'Alle Kurse zusammen: Aufnahmen ohne doppelte Datei, getrennte Stim
 
   /* Die Erfolge aller Kurse stehen in einer Liste (ERFOLGE in texte.js). Jeder Kurs findet seine am Vorsatz
      (fr_, indo_), die übrigen gehören dem Rechnen und der Lichtung. Fest stehen die Zahlen, weil README.md
-     sie nennt (60: 27, 16 fürs Französisch, 17 fürs Indonesisch, seit Percik dazukam) und jeder neue Erfolg
-     eine Bedingung braucht (app.js, Franz.erfolgBedingungen, KURS_INDO.erfolge). */
+     sie nennt (62: 27, 16 fürs Französisch, 19 fürs Indonesisch, zwei davon fürs Zählen) und jeder neue
+     Erfolg eine Bedingung braucht (app.js, Franz.erfolgBedingungen, KURS_INDO.erfolge, beim Zählen
+     ZAHLEN_INDO.erfolge). */
   const jeKurs = { allgemein: 0, fr: 0, indo: 0 };
   for (const id of Object.keys(T.ERFOLGE)) jeKurs[id.startsWith('fr_') ? 'fr' : id.startsWith('indo_') ? 'indo' : 'allgemein']++;
-  soll('Erfolge: allgemein, Französisch, Indonesisch', [jeKurs.allgemein, jeKurs.fr, jeKurs.indo], [27, 16, 17]);
+  soll('Erfolge: allgemein, Französisch, Indonesisch', [jeKurs.allgemein, jeKurs.fr, jeKurs.indo], [27, 16, 19]);
   // Pieks liest jeden Namen vor («Neuer Erfolg!»): Zwei gleiche Namen wären eine Aufnahme für zwei Erfolge
   const namen = new Map();
   for (const [id, e] of Object.entries(T.ERFOLGE)) {
@@ -3970,6 +3984,390 @@ pruefung(20, 'Alle Kurse zusammen: Aufnahmen ohne doppelte Datei, getrennte Stim
     if (b.saetze.length < 1) melde('Besucher ' + id + ': kein Satz zum Vorstellen');
   }
   hinweis.push(Object.keys(T.BESUCHER).length + ' Besucher mit je mindestens zehn Fakten (' + eigene + ' eigene)');
+  return hinweis.join('; ');
+});
+
+/* ---------- 21 · Zählen mit Percik ---------- */
+
+// Die Sonderlektion Zählen, so weit sie ohne Browser läuft: indo-zahlen.js ganz, mit dem echten Lernmodell über
+// ihren Wortschatz, und von zaehlen.js (Browser-Code) die Namen der Listen, die es ruft. Läuft auf Perciks Kurs
+// wie 10 bis 19; fehlt der, sagt 21 das. Die Fälle der Diagnose sind die Beispiele aus dem Bauplan.
+indoPruefung(21, 'Zählen mit Percik: Zahlwörter, Pelajaran 2, Aufnahmen, Planer, Aufgaben, Urteil, Stand, Texte', melde => {
+  if (!ZAHL) {
+    melde(existsSync(join(DIR, 'indo-zahlen.js')) ? 'indo-zahlen.js bricht beim Laden ab: ' + ((ZAHL_FEHLER && ZAHL_FEHLER.stack) || ZAHL_FEHLER) : 'indo-zahlen.js fehlt');
+    return '';
+  }
+  const soll = sollMit(melde);
+  const hinweis = [];
+  const { wort, baca, BEREICHE, REIHE, artVon } = ZAHL;
+  const T = require('./texte.js');
+  let I = null;
+  try {
+    const m = require('./indo-texte.js');
+    I = m.INDO_TEXTE || m;
+  } catch (err) {
+    melde('indo-texte.js lädt nicht, ohne seine Listen kein Zählen: ' + err.message);
+  }
+  // Fester Zufall für den Planer, die Aufgaben und das Lernmodell des Zählens (es hat seinen eigenen)
+  const rnd = zufallAb(2107);
+  ZAHL.zufall = zufallAb(2108);
+  const LZ = ZAHL.lernen(FRANZ.lernen, INDO.v);
+  LZ.zufall = zufallAb(2109);
+  const eins = liste => liste[Math.floor(rnd() * liste.length)];
+  const ALLE = Array.from({ length: 1001 }, (x, n) => n);
+  const drin = (b, m) => Number.isInteger(m) && m >= b.raum[0] && m <= b.raum[1];
+
+  /* 1. Zahlwörter: die Selbstkontrolle, eine feste Tafel, jede Zahl hin und zurück */
+  for (const f of ZAHL.pruefen()) melde('ZAHLEN_INDO.pruefen(): ' + f);
+  const TAFEL = [[0, 'nol'], [10, 'sepuluh'], [11, 'sebelas'], [12, 'dua belas'], [19, 'sembilan belas'], [20, 'dua puluh'],
+    [21, 'dua puluh satu'], [99, 'sembilan puluh sembilan'], [100, 'seratus'], [101, 'seratus satu'], [110, 'seratus sepuluh'],
+    [111, 'seratus sebelas'], [115, 'seratus lima belas'], [200, 'dua ratus'], [305, 'tiga ratus lima'], [315, 'tiga ratus lima belas'],
+    [909, 'sembilan ratus sembilan'], [999, 'sembilan ratus sembilan puluh sembilan'], [1000, 'seribu']];
+  for (const [n, s] of TAFEL) soll('wort(' + n + ')', wort(n), s);
+  const woerter = new Set();
+  for (const n of ALLE) {
+    const s = wort(n);
+    woerter.add(s);
+    if (!/^[a-z]+( [a-z]+)*$/.test(s)) melde('Zahlwort mit anderen Zeichen: ' + n + ' «' + s + '»');
+    if (baca(s).zahl !== n) melde('baca(«' + s + '») gibt ' + JSON.stringify(baca(s)) + ' statt ' + n);
+    if (/(^| )satu (belas|puluh|ratus|ribu)/.test(s)) melde('satu vor einer Stelle: ' + s);
+    if (n && s.split(' ').includes('nol')) melde('nol in ' + s);
+  }
+  soll('verschiedene Zahlwörter', woerter.size, 1001);
+
+  /* 2. Pelajaran 2: Die Zahlkarten des Kurses heissen wie beim Zählen und sind dieselbe Aufnahme */
+  const karten = INDO.v.VOKABELN.filter(e => e.cat === 'zahl');
+  soll('Zahlkarten in Pelajaran 2', karten.length, 17);
+  const zahlClips = ZAHL.alleZahlClips(), zahlClip = new Map(zahlClips.map(c => [c.s, c]));
+  for (const e of karten) {
+    const n = ALLE.find(m => T.zahlwortGross(m) === e.de);
+    if (n === undefined || wort(n) !== e.fr) melde('Zahlkarte ' + e.id + ': «' + e.de + '» heisst beim Zählen ' + (n === undefined ? '?' : wort(n)));
+    else if (!zahlClip.has(e.fr) || T.clipDatei(INDO.v.vokabelClip(e)) !== T.clipDatei(zahlClip.get(e.fr))) melde('Zahlkarte ' + e.id + ': nicht dieselbe Aufnahme wie beim Zählen');
+  }
+
+  /* 3. Aufnahmen: alle 1001 Zahlen am Stück wie die Karten aufgenommen, ohne Satz danach; langsam spielt jede
+     Zahl Stück für Stück aus ihnen, eine Zählreihe eine Aufnahme je Zahl */
+  soll('Zahl-Aufnahmen', zahlClips.length, 1001);
+  for (const c of zahlClips) {
+    if (c.v !== 'i' || c.tempo !== 0.85 || c.gruppe !== 'izahl' || !c.vorher || c.nachher !== '' || c.lebhaft !== false) melde('Zahl-Aufnahme anders als die Karten: ' + JSON.stringify(c));
+  }
+  const imKurs = new Set();
+  for (const e of INDO.v.VOKABELN) for (const c of [INDO.v.vokabelClip(e), ...e.teile.flatMap((t, i) => t.fr.map((f, j) => INDO.v.vokabelClip(e, i, j)))]) if (c) imKurs.add(c.v + ' ' + c.s);
+  const neu = zahlClips.filter(c => !imKurs.has(c.v + ' ' + c.s));
+  soll('Zahl-Aufnahmen, die der Kurs nicht hat', neu.length, 984);
+  const aufgenommen = new Set(zahlClips.map(c => c.s)), pausenLangsam = new Set();
+  let langsamGeteilt = 0;
+  for (const n of ALLE) {
+    for (const [c, langsam] of [[ZAHL.clipVon(n), false], [ZAHL.clipVon(n, true), true]]) {
+      if (c.s !== wort(n) || c.teile.map(t => t.s).join(' ') !== c.s || c.teile.some(t => t.v !== 'i' || !aufgenommen.has(t.s))) melde('Zahl ' + n + (langsam ? ' langsam' : '') + ' nicht aus Aufgenommenem: ' + JSON.stringify(c.teile));
+      if (langsam ? c.teile.length > 3 : c.teile.length !== 1) melde('Zahl ' + n + (langsam ? ' langsam' : '') + ' aus ' + c.teile.length + ' Aufnahmen');
+      if (c.teile.some((t, i) => (i ? !(t.pause > 0) : t.pause !== undefined))) melde('Zahl ' + n + (langsam ? ' langsam' : '') + ': Pausen ' + JSON.stringify(c.teile));
+    }
+    // Langsam hört Nea Hunderter, Zehner und Einer einzeln: genau die Stücke des Bauplans unter der Lösung
+    // (unter zehn das ganze Wort), alle mit derselben Pause davor
+    const lang = ZAHL.clipVon(n, true).teile, plan = n < 10 ? [wort(n)] : ZAHL.bauplan(n).map(x => x.wort);
+    if (lang.map(t => t.s).join('|') !== plan.join('|')) melde('Zahl ' + n + ' langsam nicht wie der Bauplan: ' + lang.map(t => t.s).join(' | ') + ' statt ' + plan.join(' | '));
+    lang.slice(1).forEach(t => pausenLangsam.add(t.pause));
+    if (lang.length > 1) langsamGeteilt++;
+  }
+  if (pausenLangsam.size !== 1) melde('langsame Stücke mit verschiedenen Pausen: ' + [...pausenLangsam].join(', '));
+  soll('Zahlen, die langsam in Stücken kommen', langsamGeteilt, 963);
+  for (const [zahlen, pause] of [[[98, 99, 100, 101, 102], 0.3], [[997, 998, 999, 1000], 0.7]]) {
+    const r = ZAHL.reiheClip(zahlen, pause);
+    if (r.teile.length !== zahlen.length || r.teile.some((t, i) => t.s !== wort(zahlen[i]) || (i ? t.pause !== pause : t.pause !== undefined))) melde('Zählreihe ' + zahlen.join(', ') + ': nicht eine Aufnahme je Zahl mit ' + pause + ' s dazwischen');
+  }
+  if (I) {
+    const indo = new Map(I.alleIndoClips().map(c => [c.v + ' ' + c.s, c]));
+    for (const c of zahlClips) if (!indo.has(c.v + ' ' + c.s)) melde('nicht in alleIndoClips: ' + c.s);
+    soll('neue Zahlwörter in der Gruppe izahl', [...indo.values()].filter(c => c.gruppe === 'izahl').length, neu.length);
+  }
+
+  /* 4. Planer und 5. Aufgaben: je Bereich, mit und ohne Ton, 300 beliebige Stände. Jeder Schritt baut seine
+     Aufgabe, dazu seine Wiederholung und seine Fassung ohne Ton. */
+  const IMMER = ['schritt', 'e', 'uebung', 'vorgabe', 'teil', 'form', 'fr', 'de', 'clip', 'clipLangsam', 'clipEintrag', 'ton', 'aepfel'];
+  const UEBUNGEN = ['kennen', 'bedeutung', 'hoeren', 'finden', 'lauschen', 'luecke', 'legen', 'bauen', 'schreiben', 'echo', 'paare'];
+  const zahlVon = text => (/^\d+$/.test(text) ? +text : baca(text).zahl);
+  let plaene = 0, aufgaben = 0;
+  function aufgabePruefen(s, a, b, wo) {
+    if (!a) return melde(wo + ': keine Aufgabe');
+    aufgaben++;
+    const art = artVon(s), n = s.n;
+    for (const feld of IMMER) if (!(feld in a)) melde(wo + ': ' + feld + ' fehlt');
+    if (a.art !== art || !UEBUNGEN.includes(a.uebung) || a.schritt !== s) melde(wo + ': Art ' + a.art + ', Übung ' + a.uebung);
+    const aepfel = art === 'paare' ? s.zahlen.length : s.rolle === 'wdh' ? 1 : ZAHL.APFEL[art];
+    if (a.aepfel !== aepfel) melde(wo + ': ' + a.aepfel + ' Äpfel statt ' + aepfel);
+    for (const c of [a.clip, a.clipLangsam, a.clipEintrag, a.weiterClip, ...(a.paare || []).map(p => p.clip)]) {
+      if (c) for (const t of c.teile) if (t.v !== 'i' || !aufgenommen.has(t.s)) melde(wo + ': nicht aufgenommen ' + t.v + ' «' + t.s + '»');
+    }
+    if (n !== undefined) {
+      if (a.zahl !== n || a.fr !== wort(n) || a.de !== (art === 'weiter' ? '' : art === 'dreher' ? a.de : String(n))) melde(wo + ': zahl, fr oder de');
+      if (!a.e || a.e.wert !== n || !!a.clipLangsam !== (ZAHL.langsam(n).length > 1)) melde(wo + ': Eintrag oder langsamer Clip');
+    }
+    if (a.optionen) {
+      const texte = a.optionen.map(o => o.text), richtig = a.optionen.filter(o => o.richtig);
+      if (art === 'zettel') {
+        if (texte.join(' | ') !== 'Stimmt | Stimmt nicht' || richtig.length !== 1 || (richtig[0].text === 'Stimmt') !== (s.behauptet === n)
+          || a.klein !== '= ' + s.behauptet || !drin(b, s.behauptet)) melde(wo + ': Zettel ' + n + ' = ' + s.behauptet + ', ' + texte.join(' | '));
+      } else {
+        const ziffern = art === 'bedeutung' || art === 'hoeren';
+        if (texte.length !== 4 || new Set(texte).size !== 4 || richtig.length !== 1) melde(wo + ': Antworten ' + texte.join(' | '));
+        else if (richtig[0].text !== (ziffern ? String(n) : wort(n))) melde(wo + ': richtig ist ' + richtig[0].text);
+        for (const o of a.optionen) {
+          const m = zahlVon(o.text);
+          if (!drin(b, m) || /^\d+$/.test(o.text) !== ziffern) melde(wo + ': Antwort ' + o.text + ' ausserhalb von ' + b.raum.join('–') + ' oder in der falschen Schrift');
+          else if (o.sub !== wort(m) + ' = ' + m) melde(wo + ': unter ' + o.text + ' steht ' + o.sub);
+        }
+        if (art === 'weiter' && a.optionen.some(o => s.vorher.includes(zahlVon(o.text)))) melde(wo + ': bietet eine Zahl an, die schon dasteht');
+      }
+    }
+    if (s.variante === 'detektiv' && (a.cap !== 'Detektiv-Frage' || a.klein !== s.beispiele.map(m => wort(m) + ' = ' + m).join(' · '))) melde(wo + ': Detektiv-Frage ohne Beispiele');
+    if (a.uebung === 'bauen' || a.uebung === 'legen') {
+      const loesung = a.plaetze.filter(p => p.art !== 'fest'), fremd = a.kacheln.filter(k => k.fremd).map(k => k.text);
+      const eigene = a.kacheln.filter(k => !k.fremd).map(k => k.text), soll2 = loesung.map(p => p.soll);
+      const stuecke = a.uebung === 'bauen' ? wort(n).split(' ') : [...wort(n).replace(/ /g, '')];
+      if (soll2.join() !== stuecke.join() || sortiert(eigene) !== sortiert(stuecke) || a.lueckenwort) melde(wo + ': Lösung ist nicht ' + wort(n));
+      if (fremd.length > 3 || (a.uebung === 'bauen' && fremd.some(w => stuecke.includes(w)))) melde(wo + ': fremde Kacheln ' + fremd.join(', '));
+      if (!LZ.reihenUrteil(soll2, loesung).richtig) melde(wo + ': die Lösung gelegt ist nicht richtig');
+    }
+    if (a.uebung === 'schreiben') {
+      if (a.ziel !== wort(n) || a.ziel.length > ZAHL.SCHREIB_MAX || a.vorgabe !== (art === 'diktat' ? 'ton' : 'de')) melde(wo + ': schreiben ' + a.ziel + ', ' + a.vorgabe);
+      if (!LZ.urteil(wort(n), a.e, a.teil, { form: a.form, vorgabe: a.vorgabe }).richtig) melde(wo + ': die Lösung getippt ist nicht richtig');
+    }
+    if (art === 'dreher' && (/[ß\d]/.test(a.de) || a.de !== T.zahlwortGross(n).replace(/ß/g, 'ss'))) melde(wo + ': Dreher fragt «' + a.de + '»');
+    if (art === 'kennen' && (a.fr !== b.reihe.map(wort).join(', ') || a.e.id !== 'zahl:' + s.bereich || a.clip.s !== a.fr)) melde(wo + ': Einführung ' + a.fr);
+    if (art === 'mitzaehlen' && (a.weiterZahlen.join() !== s.weiter.join() || a.weiterClip.s !== s.weiter.map(wort).join(', ') || !a.fr.startsWith(s.zahlen.map(wort).join(', ')))) melde(wo + ': «Zähl laut weiter» ' + a.fr);
+    if (art === 'paare' && (a.paare.length < 3 || a.paare.length > 4 || a.paare.some(p => p.fr !== wort(+p.de) || p.clip.s !== p.fr) || new Set(a.paare.map(p => p.de)).size !== a.paare.length)) melde(wo + ': Paare');
+  }
+  for (const id of REIHE) {
+    const b = BEREICHE[id];
+    for (const mitTon of [true, false]) {
+      for (let k = 0; k < 300; k++) {
+        const wo = id + (mitTon ? ' mit Ton' : ' ohne Ton') + ', Plan ' + k;
+        // Ein beliebiger Stand, so gelesen, wie zaehlen.js ihn liest; manche mit kniffligen Zahlen aus dem Bereich
+        const roh = ZAHL.standNeu();
+        if (rnd() < 0.5) roh.eingefuehrt.push(id);
+        if (rnd() < 0.4) roh.bereiche[id] = { runden: 1 + Math.floor(rnd() * 5), sterne: 1 + Math.floor(rnd() * 3), letzte: 1 + Math.floor(rnd() * 3), best: Math.floor(rnd() * 11) };
+        for (let i = Math.floor(rnd() * 6); i > 0; i--) roh.knifflig[Math.floor(rnd() * 1001)] = 1 + Math.floor(rnd() * 3);
+        for (let i = Math.floor(rnd() * 4); i > 0; i--) roh.knifflig[eins(b.pool)] = 1 + Math.floor(rnd() * 3);
+        const zs = ZAHL.standPruefen(JSON.parse(JSON.stringify(roh)));
+        const intro = !zs.eingefuehrt.includes(id) || (zs.bereiche[id] || {}).letzte === 1;
+        const p = ZAHL.planen(id, zs, { mitTon, zufall: rnd });
+        plaene++;
+        const plan = p.schritte.filter(s => s.rolle === 'plan'), arten = plan.map(artVon);
+        const rollen = [...(intro ? ['kennen'] : []), ...Array(10).fill('plan'), ...(mitTon ? ['mit'] : []), 'paare'];
+        if (p.bereich !== id || p.intro !== intro || !gleich(p.schritte.map(s => s.rolle), rollen) || p.schritte.some(s => s.bereich !== id)) {
+          melde(wo + ': ' + p.schritte.map(s => s.rolle).join(' '));
+          continue;
+        }
+        if (intro && !gleich(p.schritte[0].zahlen, b.reihe)) melde(wo + ': Einführung zählt ' + p.schritte[0].zahlen.join(', '));
+        const detektiv = plan.filter(s => s.variante === 'detektiv');
+        if (detektiv.length !== (intro && b.detektiv ? 1 : 0) || detektiv.some(s => s !== plan[0] || !b.detektiv.zahlen.includes(s.n))) melde(wo + ': Detektiv-Frage');
+        if (!mitTon && p.schritte.some(s => ZAHL.BRAUCHT_TON.includes(artVon(s)))) melde(wo + ': ohne Ton ' + arten.join(' '));
+        if (arten.filter(a => a === 'zettel').length !== 1 || arten.filter(a => a === 'weiter').length !== 1) melde(wo + ': ' + arten.join(' '));
+        if (arten.filter(a => a === 'dreher').length !== (id === 'b4' ? 1 : 0)) melde(wo + ': Dreher ' + arten.join(' '));
+        for (const s of plan) {
+          const art = artVon(s);
+          if (art === 'weiter') {
+            if (!gleich(s.vorher, [3, 2, 1].map(x => s.n - x * s.schritt)) || ![s.n, ...s.vorher].every(m => drin(b, m))) melde(wo + ': weiter ' + s.vorher.join(', ') + ', ' + s.n);
+          } else if (s.variante !== 'detektiv' && (!b.pool.includes(s.n) || !ZAHL.PASST[art](s.n))) melde(wo + ': ' + art + ' ' + s.n + ' passt nicht');
+        }
+        // Keine Zahl zweimal in einer Runde, ausser für eine Aufgabe passt keine freie mehr (11–19 hat nur acht Zahlen
+        // aus zwei Wörtern für zwei Bau-Aufgaben). Das Ziel von «weiter» nimmt keine Aufgabe davor.
+        const ziel = plan.find(s => artVon(s) === 'weiter').n;
+        plan.forEach((s, i) => {
+          const art = artVon(s), davor = plan.slice(0, i).map(x => x.n);
+          if (!davor.includes(s.n) && (art === 'weiter' || s.n !== ziel)) return;
+          const frei = b.pool.some(m => ZAHL.PASST[art] && ZAHL.PASST[art](m) && !davor.includes(m) && m !== ziel);
+          if (art === 'weiter' || s.variante === 'detektiv' || frei) melde(wo + ': ' + s.n + ' zweimal in ' + plan.map(x => artVon(x) + ' ' + x.n).join(', '));
+        });
+        // Die drei schwersten kniffligen Zahlen des Bereichs kommen dran
+        const knifflig = Object.entries(zs.knifflig).map(([n, w]) => [+n, w]).filter(([n]) => b.pool.includes(n)).sort((x, y) => y[1] - x[1]).slice(0, 3);
+        for (const [n] of knifflig) if (!plan.some(s => s.n === n)) melde(wo + ': die knifflige ' + n + ' fehlt');
+        const mit = p.schritte.find(s => s.art === 'mitzaehlen');
+        if (mit && !b.mit.some(r => gleich(r, [...mit.zahlen, ...mit.weiter]))) melde(wo + ': «Zähl laut weiter» ' + mit.zahlen.join(', '));
+        const paare = p.schritte[p.schritte.length - 1].zahlen;
+        if (paare.length < 3 || paare.length > 4 || new Set(paare).size !== paare.length || !paare.every(m => plan.some(s => s.n === m))) melde(wo + ': Paare ' + paare.join(', '));
+
+        for (const s of p.schritte) aufgabePruefen(s, ZAHL.aufgabe(s, LZ, rnd), b, wo + ', ' + artVon(s));
+        for (const s of plan) {
+          const art = artVon(s), w = ZAHL.wiederholung(s), o = ZAHL.ohneTon(s);
+          if (w.rolle !== 'wdh' || w.n !== s.n || w.bereich !== id || artVon(w) === art || ZAHL.BRAUCHT_TON.includes(artVon(w))) melde(wo + ': ' + art + ' kommt wieder als ' + artVon(w));
+          aufgabePruefen(w, ZAHL.aufgabe(w, LZ, rnd), b, wo + ', ' + art + ' wieder als ' + artVon(w));
+          if (!o || ZAHL.BRAUCHT_TON.includes(artVon(o))) melde(wo + ': ' + art + ' ohne Ton');
+          else if (o !== s) aufgabePruefen(o, ZAHL.aufgabe(o, LZ, rnd), b, wo + ', ' + art + ' ohne Ton');
+        }
+        if (mit && ZAHL.ohneTon(mit) !== null) melde(wo + ': «Zähl laut weiter» bleibt ohne Ton');
+      }
+    }
+  }
+
+  /* 6. Diagnose und Urteil: die Beispiele aus dem Bauplan, nie eine Diagnose für die richtige Antwort, jede
+     Liste eines Tipps gibt es */
+  const D = [
+    [23, { zahl: 32 }, 'dreher'], [47, { text: 'tujuh empat puluh' }, 'dreher'], [47, { text: 'tujuh puluh empat' }, 'dreher'],
+    [347, { text: 'tiga ratus tujuh empat puluh' }, 'dreher'],
+    [13, { zahl: 30 }, 'belas'], [30, { zahl: 13 }, 'belas'], [12, { zahl: 20 }, 'belas'], [20, { zahl: 12 }, 'belas'],
+    [13, { zahl: 31 }, 'reihe_belas'], [315, { text: 'tiga ratus belas lima' }, 'reihe_belas'], [15, { text: 'belas lima' }, 'reihe_belas'],
+    [11, { text: 'satu belas' }, 'se'], [10, { text: 'satu puluh' }, 'se'], [105, { text: 'satu ratus lima' }, 'se'],
+    [105, { text: 'seratus nol lima' }, 'null'], [305, { zahl: 350 }, 'null'], [305, { zahl: 35 }, 'null'],
+    [345, { text: 'empat puluh lima tiga ratus' }, 'reihe'], [400, { zahl: 40 }, 'stelle'], [40, { zahl: 400 }, 'stelle'],
+    [47, { zahl: 48 }, 'nah'], [20, { text: 'duapuluh' }, 'zeichen'], [10, { text: 'se puluh' }, 'zeichen'],
+    // Dieselben Fehler getippt oder gebaut
+    [23, { text: 'tiga puluh dua' }, 'dreher'], [345, { text: 'tiga ratus lima empat puluh' }, 'dreher'], [13, { text: 'tiga puluh' }, 'belas'],
+    [13, { text: 'tiga puluh satu' }, 'reihe_belas'], [315, { text: 'lima belas tiga ratus' }, 'reihe'],
+    // Hinter seratus steht nur ein Wort; vor puluh oder ratus fehlt die Anzahl
+    [147, { text: 'seratus tujuh empat puluh' }, 'dreher'], [40, { text: 'puluh empat' }, 'wieviele'], [345, { text: 'ratus tiga empat puluh lima' }, 'wieviele'],
+  ];
+  for (const [n, antwort, d] of D) soll('Diagnose ' + n + ' ' + JSON.stringify(antwort), ZAHL.diagnose(n, antwort), d);
+  // Keine eigene Diagnose: satu belas für 12 ist eine andere Zahl, eine Null bei den Einern ist keine leere Zehnerstelle
+  for (const [n, antwort] of [[12, { text: 'satu belas' }], [20, { text: 'dua puluh nol' }], [10, { text: 'satu nol' }]]) {
+    soll('Diagnose ' + n + ' ' + JSON.stringify(antwort), ZAHL.diagnose(n, antwort), null);
+  }
+  for (const n of ALLE) {
+    for (const antwort of [{ zahl: n }, { zahl: String(n) }, { text: wort(n) }, { text: ' ' + wort(n).toUpperCase().replace(/ /g, '  ') + ' ' }]) {
+      if (ZAHL.diagnose(n, antwort) !== null) melde('Diagnose für die richtige Antwort ' + n + ': ' + JSON.stringify(antwort));
+    }
+  }
+  for (const d of new Set(D.map(x => x[2]))) {
+    const liste = ZAHL.tippListe(d, { ziffern: true });
+    if (!liste || !(I && Array.isArray(I.OTEXTE[liste]) && I.OTEXTE[liste].length)) melde('Diagnose ' + d + ': keine Liste ' + liste);
+  }
+  soll('Tipps ohne Diagnose und stelle ohne Ziffern', [ZAHL.tippListe(null), ZAHL.tippListe('stelle', { ziffern: false }), ZAHL.tippListe('anders')], [null, null, null]);
+  soll('Aufgaben mit Ziffern auf der Karte', ['bedeutung', 'hoeren', 'finden', 'weiter', 'lauschen', 'legen', 'bauen', 'dreher', 'zettel', 'schreiben']
+    .filter(art => ZAHL.mitZiffern({ art })).concat(ZAHL.mitZiffern({ art: 'schreiben', vorgabe: 'ton' }) ? ['diktat'] : []),
+  ['bedeutung', 'hoeren', 'finden', 'legen', 'bauen', 'zettel', 'schreiben']);
+  // Das Lernmodell über die Zahlen: jede tippbare Zahl getippt richtig, nur Abstand anders ist «zeichen» (der Tipp
+  // des Kurses), eine andere Zahl ist verwechselt, gross und klein zählt nicht
+  const zahlEintrag = n => ZAHL.V().VOKABELN.find(e => e.wert === n);
+  for (const n of ALLE.filter(ZAHL.PASST.schreiben)) if (!LZ.urteil(wort(n), zahlEintrag(n), 0, { form: 0, vorgabe: 'de' }).richtig) melde('getippt nicht richtig: ' + wort(n));
+  const u = [LZ.urteil('duapuluh', zahlEintrag(20), 0, { form: 0, vorgabe: 'de' }), LZ.urteil('tiga puluh dua', zahlEintrag(23), 0, { form: 0, vorgabe: 'de' }),
+    LZ.urteil('Dua Puluh  Tiga', zahlEintrag(23), 0, { form: 0, vorgabe: 'de' })];
+  soll('Urteil: duapuluh, tiga puluh dua für 23, Dua Puluh  Tiga', [u[0].kern, u[1].ganz, u[1].andere && ZAHL.V().VOKABELN[u[1].andere.nr].wert, u[2].richtig],
+    ['zeichen', 'verwechselt', 32, true]);
+
+  /* 7. Stand: Müll übersteht standPruefen, und mit dem, was durchkommt, lässt sich spielen; Sterne sinken nie */
+  const ARTEN = Object.keys(ZAHL.ERKLAER);
+  const ganz = (x, max) => Number.isInteger(x) && x >= 0 && x <= max;
+  const standGueltig = z => gleich(Object.keys(z).sort(), ['bereiche', 'eingefuehrt', 'erklaert', 'knifflig', 'offen', 'v', 'zuletzt'])
+    && z.v === 1 && typeof z.offen === 'boolean' && (z.zuletzt === null || REIHE.includes(z.zuletzt))
+    && Object.entries(z.bereiche).every(([id, x]) => REIHE.includes(id) && gleich(Object.keys(x), ['runden', 'sterne', 'letzte', 'best'])
+      && ganz(x.runden, 1e6) && ganz(x.sterne, 3) && ganz(x.letzte, 3) && ganz(x.best, 10) && x.letzte <= x.sterne && (!x.sterne || x.runden > 0))
+    && Array.isArray(z.eingefuehrt) && z.eingefuehrt.every(id => REIHE.includes(id)) && new Set(z.eingefuehrt).size === z.eingefuehrt.length
+    && Object.entries(z.erklaert).every(([art, w]) => ARTEN.includes(art) && w === true)
+    && Object.keys(z.knifflig).length <= 30 && Object.entries(z.knifflig).every(([n, w]) => String(+n) === n && +n <= 1000 && [1, 2, 3].includes(w));
+  const WERTE = [null, undefined, true, false, 0, 1, 2, 3, 4, 9, 11, -1, 2.5, 1e9, NaN, Infinity, '', 'x', '2', 'b1', 'b4', 'b9', [], {}, ['b1'], { b1: 1 }, { runden: 2 }];
+  const muell = () => {
+    const x = {};
+    for (const f of Object.keys(ZAHL.standNeu())) if (rnd() < 0.6) x[f] = eins(WERTE);
+    if (rnd() < 0.7) {
+      x.bereiche = Object.fromEntries([...REIHE, 'b7', 'x', '__proto__'].filter(() => rnd() < 0.4)
+        .map(id => [id, rnd() < 0.8 ? { runden: eins(WERTE), sterne: eins(WERTE), letzte: eins(WERTE), best: eins(WERTE), mehr: 1 } : eins(WERTE)]));
+    }
+    if (rnd() < 0.6) x.eingefuehrt = rnd() < 0.8 ? [...REIHE, 'bx', 7, null, 'b1'].filter(() => rnd() < 0.4) : eins(WERTE);
+    if (rnd() < 0.6) x.erklaert = Object.fromEntries([...ARTEN, 'x', 'kennen'].filter(() => rnd() < 0.3).map(art => [art, rnd() < 0.7 ? true : eins(WERTE)]));
+    // Oft mehr als 30 lesbare knifflige Zahlen, damit die Grenze greift
+    if (rnd() < 0.7) {
+      x.knifflig = Object.fromEntries(Array.from({ length: Math.floor(rnd() * 80) }, () => [rnd() < 0.7 ? String(Math.floor(rnd() * 1200)) : eins(['-4', 'abc', '007', '1e2', '12.5', '']),
+        rnd() < 0.8 ? 1 + Math.floor(rnd() * 4) : eins(WERTE)]));
+    }
+    if (rnd() < 0.5) x.zuletzt = eins([...REIHE, 'b0', 3, null]);
+    x.v = rnd() < 0.9 ? 1 : eins(WERTE);
+    return rnd() < 0.03 ? eins(WERTE) : x;
+  };
+  let lesbar = 0;
+  for (let lauf = 0; lauf < 3000; lauf++) {
+    const x = muell();
+    try {
+      const z = ZAHL.standPruefen(x);
+      if (!standGueltig(z)) melde('Müll ' + lauf + ': ungültiger Stand ' + JSON.stringify(z).slice(0, 300));
+      if (!gleich(ZAHL.standPruefen(JSON.parse(JSON.stringify(z))), z)) melde('Müll ' + lauf + ': zweimal gelesen ist es ein anderer Stand');
+      if (Object.keys(z.bereiche).length || Object.keys(z.knifflig).length) lesbar++;
+      const id = REIHE[lauf % REIHE.length], p = ZAHL.planen(id, z, { mitTon: lauf % 2 === 0, zufall: rnd });
+      for (const s of p.schritte) if (s.rolle === 'plan') ZAHL.merken(z, s.n, eins(['richtig', 'fast', 'falsch', 'ohne']));
+      ZAHL.rundeFertig(z, id, { plan: 10, erst: Math.floor(rnd() * 11) });
+      if (!standGueltig(z)) melde('Müll ' + lauf + ': nach einer Runde ungültig ' + JSON.stringify(z).slice(0, 300));
+    } catch (err) {
+      melde('Müll ' + lauf + ' wirft: ' + err.message + ' bei ' + JSON.stringify(x).slice(0, 200));
+    }
+  }
+  if (lesbar < 1000) melde('der Müll enthält zu selten etwas Lesbares (' + lesbar + ')');
+  // Eine fremde Version liest sich als frischer Stand, auch wenn der Rest passt
+  soll('Stand mit v 2', ZAHL.standPruefen({ v: 2, offen: true, bereiche: { b1: { runden: 1, sterne: 3, letzte: 3, best: 10 } }, eingefuehrt: ['b1'], knifflig: { 7: 2 } }), ZAHL.standNeu());
+  // Von 40 kniffligen bleiben die 30 schwersten, bei gleichem Gewicht die kleineren Zahlen
+  const vierzig = Object.fromEntries(Array.from({ length: 40 }, (x, n) => [String(n), n < 10 ? 3 : n < 25 ? 2 : 1]));
+  soll('von 40 kniffligen bleiben', Object.keys(ZAHL.standPruefen({ v: 1, knifflig: vierzig }).knifflig).map(Number).sort((x, y) => x - y), ALLE.slice(0, 30));
+  soll('sterneVon(10, 10 / 9 / 8 / 7 / 0)', [10, 9, 8, 7, 0].map(erst => ZAHL.sterneVon(10, erst)), [3, 2, 2, 1, 1]);
+  const zs = ZAHL.standNeu(), runden = [];
+  for (const erst of [10, 3, 8, 9, 0]) {
+    const r = ZAHL.rundeFertig(zs, 'b4', { plan: 10, erst });
+    runden.push([r.sterne, zs.bereiche.b4.sterne, zs.bereiche.b4.letzte, r.neu, r.perfekt, String(r.weiter)].join(' '));
+  }
+  soll('Sterne in 21–99 nach fünf Runden', runden, ['3 3 3 3 true b5', '1 3 1 0 false null', '2 3 2 0 false b5', '2 3 2 0 false b5', '1 3 1 0 false null']);
+  soll('Stand nach fünf Runden', [zs.bereiche.b4.runden, zs.bereiche.b4.best, zs.eingefuehrt, zs.zuletzt], [5, 10, ['b4'], 'b4']);
+  // Nach einer Runde mit einem Stern kommt die Einführung wieder
+  soll('Einführung nach einem Stern', ZAHL.planen('b4', zs, { zufall: rnd }).intro, true);
+  const z2 = ZAHL.standNeu(), stufen = [];
+  const merkStufe = () => stufen.push([ZAHL.empfohlen(z2), ...Object.values(ZAHL.erfolge(z2)), ...Object.values(ZAHL.fortschritt(z2)).map(x => x.join('/'))].join(' '));
+  merkStufe();
+  ZAHL.rundeFertig(z2, 'b1', { plan: 10, erst: 9 });
+  merkStufe();
+  ZAHL.rundeFertig(z2, 'b2', { plan: 10, erst: 0 });
+  merkStufe();
+  for (const id of REIHE) ZAHL.rundeFertig(z2, id, { plan: 10, erst: 8 });
+  merkStufe();
+  for (const id of REIHE.slice(0, 5)) ZAHL.rundeFertig(z2, id, { plan: 10, erst: 10 });
+  merkStufe();
+  ZAHL.rundeFertig(z2, 'b6', { plan: 10, erst: 10 });
+  merkStufe();
+  soll('empfohlen, Erfolge und Fortschritt', stufen, ['b1 false false 0/6 0/6', 'b2 false false 1/6 0/6', 'b2 false false 2/6 0/6', 'b1 true false 6/6 0/6', 'b6 true false 6/6 5/6', 'b6 true true 6/6 6/6']);
+  const gewichte = [];
+  for (const art of ['falsch', 'falsch', 'fast', 'richtig', 'richtig', 'richtig', 'richtig', 'ohne']) gewichte.push(ZAHL.merken(z2, 23, art));
+  soll('knifflig: falsch, falsch, fast, viermal richtig, ohne', gewichte, [2, 3, 3, 2, 1, 0, 0, 0]);
+  for (const [n, art] of [[13, 'falsch'], [30, 'falsch'], [47, 'fast'], [99, 'richtig']]) ZAHL.merken(z2, n, art);
+  soll('Zeile für die Eltern', ZAHL.elternZeile(z2), 'Zählen mit ' + T.OTTER.name + ': 18 von 18 Sternen · zuletzt Bis 1000 · knifflig: 13, 30, 47');
+  for (let i = 0; i < 40; i++) ZAHL.merken(z2, i * 7, i % 3 ? 'falsch' : 'fast');
+  soll('höchstens 30 knifflige, die eben gemerkte bleibt', [Object.keys(z2.knifflig).length, z2.knifflig[39 * 7]], [30, 1]);
+
+  /* 8. Texte: Jede Liste in LISTEN gibt es, die neuen mit ihrer Zahl Zeilen, und jede Liste des Zählens steht
+     dort. zaehlen.js ist Browser-Code: Die Namen, die es nennt, findet eine Suche nach Text in Anführungszeichen,
+     umbenannt wie in franz.js (h_ → o_, p_ → pi_, KURS_INDO.texte.namen); ein Name, der auf _ endet, ist der
+     Anfang mehrerer (o_erklaer_zahl_ + Art). */
+  const LISTEN = ZAHL.LISTEN, hatListe = name => Object.prototype.hasOwnProperty.call(LISTEN, name);
+  if (I) {
+    for (const [name, n] of Object.entries(LISTEN)) {
+      const pool = (name.startsWith('pi_') ? I.PTEXTE : I.OTEXTE)[name];
+      if (!Array.isArray(pool) || !pool.length) melde('ZAHLEN_INDO.LISTEN nennt ' + name + ', das es nicht gibt');
+      else if (n !== null && pool.length !== n) melde(name + ': ' + pool.length + ' Zeilen statt ' + n);
+    }
+    for (const name of [...Object.keys(I.OTEXTE), ...Object.keys(I.PTEXTE)]) if (/(^|_)zahl_/.test(name) && !hatListe(name)) melde(name + ' fehlt in ZAHLEN_INDO.LISTEN');
+  }
+  for (const name of [...Object.values(ZAHL.ERKLAER), ...new Set(D.map(x => ZAHL.tippListe(x[2], { ziffern: true })))]) if (!hatListe(name)) melde(name + ' fehlt in ZAHLEN_INDO.LISTEN');
+  let genannt = null;
+  if (!existsSync(join(DIR, 'zaehlen.js'))) melde('zaehlen.js fehlt');
+  else {
+    const quelle = readFileSync(join(DIR, 'zaehlen.js'), 'utf8');
+    const NAMEN = { p_fr_start: 'pi_start', p_fakt_franz: 'pi_fakt' };
+    const voll = x => NAMEN[x] || (x.startsWith('h_') ? 'o_' + x.slice(2) : x.startsWith('p_') ? 'pi_' + x.slice(2) : x);
+    const namen = new Set([...quelle.matchAll(/(['"`])((?:o|pi|p|h)_[a-z0-9_]*)\1/g)].map(m => m[2]));
+    for (const x of namen) {
+      const name = voll(x);
+      const da = name.endsWith('_') ? Object.keys(LISTEN).some(l => l.startsWith(name)) : hatListe(name);
+      if (!da) melde('zaehlen.js nennt «' + x + '»' + (name !== x ? ' (' + name + ')' : '') + ', das nicht in ZAHLEN_INDO.LISTEN steht');
+    }
+    genannt = namen.size;
+    // Was zaehlen.js von ZAHLEN_INDO braucht (auch über die Abkürzung Z), gibt es: Ein Rest einer entfernten
+    // Funktion fiele sonst erst im Browser auf
+    const benutzt = new Set([...quelle.matchAll(/\b(?:ZAHLEN_INDO|Z)\.([A-Za-z_$][\w$]*)/g)].map(m => m[1]));
+    for (const x of benutzt) if (!(x in ZAHL)) melde('zaehlen.js ruft ZAHLEN_INDO.' + x + ', das es nicht gibt');
+    if (benutzt.size < 20) melde('zaehlen.js: nur ' + benutzt.size + ' Namen aus ZAHLEN_INDO gefunden');
+  }
+
+  hinweis.push('1001 Zahlwörter hin und zurück, ' + karten.length + ' Karten aus Pelajaran 2 mit derselben Aufnahme');
+  hinweis.push(zahlClips.length + ' Aufnahmen (' + neu.length + ' neu), jede Zahl am Stück, langsam aus höchstens drei');
+  hinweis.push(plaene + ' Pläne, ' + aufgaben + ' Aufgaben mit Wiederholungen und ohne Ton');
+  hinweis.push(D.length + ' Diagnosen');
+  hinweis.push('3000-mal Müll, davon ' + lesbar + '-mal lesbar');
+  hinweis.push(Object.keys(LISTEN).length + ' Listen' + (genannt === null ? '' : ', ' + genannt + ' Namen in zaehlen.js'));
   return hinweis.join('; ');
 });
 

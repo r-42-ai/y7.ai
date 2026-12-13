@@ -1,0 +1,110 @@
+/* =====================================================================
+   Zählen mit Percik: was zaehlen.js zeigt. Der dritte Chip auf der
+   Karte des Otters, der Eintrag im Menü, die Bereichswahl mit ihren
+   Sternen, die langen Zahlen beim Weiterzählen, der Bauplan unter der
+   Lösung und die Sterne auf der Schlusskarte. Alles andere (Kopf,
+   Lösungsstreifen, Ernte, Knöpfe und die Übungen) kommt aus franz.css
+   und uebungen.css, die Farben aus stil.css. Ein Stern zeigt sich nie
+   nur als Farbe: Seine Zahl steht im aria-label, ein fehlender ist
+   grau und blass.
+   ===================================================================== */
+
+/* ---------- Lichtung: der dritte Chip ---------- */
+
+/* Der rote Punkt bis zum ersten Öffnen, gezeichnet wie .neu-punkt in stil.css */
+.zl-chip { position: relative; }
+.zl-chip.neu::after {
+  content: ''; position: absolute; top: -4px; right: -4px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--red); box-shadow: 0 0 0 3px #fff;
+}
+/* Drei Chips haben neben dem Balken keinen Platz: Sie stehen in einer eigenen Zeile unter ihm (wie bei
+   .sprachen.zwei in stil.css), brechen um und füllen sie, jeder mindestens fingerhoch. Die id gewinnt gegen
+   jene Regeln, auch gegen ihre Ausnahme für Handys quer: Dort wäre neben dem Balken genauso wenig Platz. */
+#indoKarte.drei-chips { grid-template-columns: minmax(0, 1fr); grid-template-areas: "start" "balken" "chips"; row-gap: 10px; }
+#indoKarte.drei-chips .franz-balken { margin: 0 4px; }
+#indoKarte.drei-chips .franz-chips { flex-wrap: wrap; gap: 6px; }
+#indoKarte.drei-chips .franz-chip { flex: 1 1 auto; min-height: 44px; padding: 6px 10px; font-size: 14px; }
+
+/* Im Menü steht «Zählen» über die ganze Breite wie jeder Kurs (stil.css .pop-thema[data-fach]) */
+.pop-thema[data-lektion] { grid-column: 1 / -1; }
+
+/* ---------- Bereichswahl: gebaut wie die Unité-Frage (franz.css .fr-unite-…) ---------- */
+
+/* franz.css gibt jedem span im Knopf min-width 0 und jedem Bild 48 px: darum hier mit .fr-unite-knopf davor.
+   Alle Marken gleich breit (so breit wie «Bis 1000»): Dann beginnen die Titel in beiden Spalten auf einer Linie. */
+.fr-unite-knopf .zl-marke {
+  flex: none; min-width: 86px; padding: 7px 8px; border-radius: 999px;
+  background: var(--unite, var(--soft)); color: #fff;
+  font-size: 15px; font-weight: 800; line-height: 1.15; text-align: center; white-space: nowrap;
+}
+.fr-unite-knopf .zl-bereich-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.fr-unite-knopf .zl-fuss { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 3px; }
+.fr-unite-knopf .zl-sterne { display: inline-flex; gap: 2px; }
+.fr-unite-knopf .zl-sterne svg { width: 20px; height: 20px; }
+.zl-sterne svg.aus { filter: grayscale(1); opacity: .35; }
+/* Wo es weitergeht: ein ruhiges Schild in den Farben von .pop-thema.an, es bewegt sich nicht. Dunkle Schrift
+   auf hellem Orange: Weiss auf Orange wäre zu blass zum Lesen. */
+.fr-unite-knopf .zl-hier {
+  padding: 2px 9px; border-radius: 999px;
+  background: #FFE7C2; color: #8A5A00; box-shadow: inset 0 0 0 2px var(--orange);
+  font-size: 13px; font-weight: 800; line-height: 1.3; white-space: nowrap;
+}
+.zl-empfohlen { box-shadow: inset 0 0 0 2px var(--orange), 0 5px 0 #E3D3B9, 0 8px 14px -8px rgba(60, 40, 20, .5); }
+
+/* ---------- Weiterzählen: die Zahlen davor ---------- */
+
+/* Jede Zahl steht für sich (span.fr-wort, das in uebungen.css nie umbricht). Eine Zahl, die allein keine Zeile hat,
+   wird schmaler und bricht zwischen ihren Wörtern um, mittig wie die ganze Reihe; die Lücke bleibt, wie sie ist. Ab
+   360 px Breite braucht es das auf dem Handy nicht mehr: Eine lange Reihe wird dort kleiner (.lang, unten). */
+.fr-plaetze.zl-reihe .fr-wort { flex-shrink: 1; }
+.fr-plaetze.zl-reihe .fr-fest { white-space: normal; text-align: center; }
+
+/* ---------- Bauplan unter der Lösung: Wort über Rechnung, umbrochen nur zwischen den Stücken ---------- */
+
+.zl-bauplan {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 4px 8px;
+  margin-top: 8px; padding-top: 8px; border-top: 2px dashed #EADBC2;
+}
+.zl-stueck, .zl-plus { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; white-space: nowrap; }
+.zl-stueck b { font-size: 18px; font-weight: 800; line-height: 1.25; color: var(--ink); }
+.zl-plus b { font-size: 18px; line-height: 1.25; color: var(--soft); }
+.zl-stueck small, .zl-plus small { font-size: 15px; font-weight: 800; line-height: 1.25; color: var(--soft); font-variant-numeric: tabular-nums; }
+
+/* ---------- Schlusskarte: die Sterne des Bereichs und die kniffligen Zahlen ---------- */
+
+.zl-ende-sterne { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 12px; }
+.zl-ende-bereich { font-size: 18px; font-weight: 800; color: var(--soft); }
+.zl-ende-sterne .zl-sterne { display: inline-flex; gap: 4px; }
+.zl-ende-sterne .zl-sterne svg { width: 34px; height: 34px; }
+.zl-sterne-neu { font-size: 15px; font-weight: 800; color: #8A5A00; }
+/* Ein neuer Stern springt einmal herein (ohne Bewegung: siehe unten) */
+.zl-sterne svg.neu { animation: zl-stern .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes zl-stern { from { transform: scale(.3) rotate(-40deg); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Eine knifflige Zahl ohne Aufnahme ist kein Knopf und tut nicht so */
+div.zl-zeile { cursor: default; }
+div.zl-zeile:active { transform: none; box-shadow: 0 3px 0 #EADBC2; }
+
+/* Zwei Spalten auf wenig Platz (ein geteiltes iPad ist etwa 590 px breit): Neben der Marke bräche der Titel Wort
+   für Wort um. Die Marke steht darum über dem Titel, und der Titel hat die ganze Breite des Knopfs. */
+@media (min-width: 521px) and (max-width: 760px) {
+  .fr-unite-knopf.zl-bereich { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .fr-unite-knopf.zl-bereich .zl-bereich-text { align-self: stretch; }
+}
+
+@media (max-width: 520px) {
+  .fr-unite-knopf .zl-marke { min-width: 78px; padding: 6px 7px; font-size: 14px; }
+  .fr-unite-knopf .zl-sterne svg { width: 18px; height: 18px; }
+  .zl-stueck b, .zl-plus b { font-size: 16px; }
+  .zl-stueck small, .zl-plus small { font-size: 14px; }
+  .zl-ende-sterne .zl-sterne svg { width: 28px; height: 28px; }
+  /* Über einen Hunderter hinweg (.lang aus zaehlen.js) bräche in der Schrift der Reihe jede Zahl um. Auf dem
+     kleinen Handy hätten sechs Zeilen und die Lücke über vier Antworten keinen Platz: Die Lücke stünde unter der
+     Karte. So klein hat jede Zahl ihre Zeile, auch «sembilan ratus sembilan puluh sembilan,» bei 360 px. */
+  .fr-plaetze.satz.zl-reihe.lang { font-size: max(15px, 4.2vw); }
+}
+
+/* Ohne Bewegung: Die globale Regel in stil.css kürzt jede Animation; der Stern steht dann einfach da */
+@media (prefers-reduced-motion: reduce) {
+  .zl-sterne svg.neu { animation: none; }
+}

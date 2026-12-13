@@ -22,7 +22,9 @@
    Die Datei läuft im Browser, in Node (require) und im Service Worker
    (importScripts), jedes Mal nach texte.js, vokabeln.js und
    indo-vokabeln.js. Fehlt VOK_INDO, bricht sie beim Laden ab, statt
-   still ohne Vokabeln weiterzumachen.
+   still ohne Vokabeln weiterzumachen. indo-zahlen.js (die Zahlwörter des
+   Zählens) lädt erst nach ihr und darf fehlen: alleIndoClips() fragt
+   erst beim Aufruf danach.
 
    Ein Eintrag ist ein Text oder { t: 'angezeigt', s: 'gesprochen' }.
    Für seine Zeilen gilt (wie bei Pirouette):
@@ -49,7 +51,8 @@
      kasih …), ist gewollt, wie bei ihr «Voilà»: Er ist eine eigene
      Aufnahme seiner indonesischen Stimme. Darum steht keine Klammer in
      einer Liste, die mitten in einer Aufgabe vor der Antwort kommt
-     (Tipps, o_warten, o_wieder, o_kennen, o_sag, o_erklaer_*, o_paare).
+     (Tipps, o_warten, o_wieder, o_kennen, o_sag, o_erklaer_*, o_paare,
+     im Zählen o_zahl_vor, o_zahl_mit_vor und o_zahl_detektiv).
      Die Eröffnung (o_start_*, {Ayo!}) läuft schon neben der ersten
      Aufgabe; die ist meist ein Aufwärmen, das das indonesische Wort
      selbst zeigt (lernen.js rundePlanen).
@@ -109,11 +112,16 @@
    - «Für den Test üben» und «Plus» hatten keine eigene Liste; es gibt
      sie im Indonesisch nicht.
 
-   Neu, nur beim Otter: o_tipp_doppelwort (siehe dort).
+   Neu, nur beim Otter: o_tipp_doppelwort (siehe dort), und die Listen
+   der Sonderlektion Zählen (zaehlen.js): o_zahl_*, o_erklaer_zahl_*,
+   o_tipp_zahl_* und bei Pieks pi_zahl_*. Das Zählen gibt es nur beim
+   Otter, auf seiner Bühne; Pirouette hat dafür keine Listen. Die Zahlen
+   selbst sind eigene Aufnahmen (indo-zahlen.js): Keine Zeile sagt eine
+   auf Indonesisch.
 
    Die Anzahl Zeilen je Liste ist wie bei ihr festgelegt, bis auf die
-   neue Liste (LISTEN bei der Prüfung). Wo eine Zeile über ihre Nummer
-   gelesen wird, steht es über der Liste.
+   neuen Listen (LISTEN und PIEKS_NUR_HIER bei der Prüfung). Wo eine
+   Zeile über ihre Nummer gelesen wird, steht es über der Liste.
    ===================================================================== */
 
 const INDO_TEXTE = (() => {
@@ -640,6 +648,137 @@ const INDO_TEXTE = (() => {
     // steht in seiner Blase, auch solange es seine Aufnahmen nicht gibt: also nichts, was seine Stimme
     // verspricht, und nicht «Ton» (das ist der andere Knopf, #tonBtn).
     o_stimme_an: ['Das Vorlesen ist wieder an. {Asyik!}'],
+
+    /* ---------- Sonderlektion Zählen (zaehlen.js) ----------
+       Nur beim Otter (NUR_OTTER). Nea hört die Zahlen als eigene Aufnahmen
+       (indo-zahlen.js) und sieht sie auf der Karte: Keine Zeile sagt eine
+       Zahl auf Indonesisch, und auch die Regeln sagen die Bauwörter (für
+       -zehn, Zehner, Hunderter, Tausender und die kurze Silbe für eins) nie
+       selbst. Die hört Nea im selben Moment in der Zählreihe. Nichts über
+       Reis, der wächst: Das Zählen lässt jede Karte, wie sie ist. */
+    // Auf der Bereichswahl, beim allerersten Öffnen (solange der Chip seinen roten Punkt hat)
+    o_zahl_hallo: ['{Wah!} Hier zählen wir zusammen, von null bis tausend. Such dir aus, wo du einsteigst!'],
+    // Auf der Bereichswahl, jedes spätere Mal. Alle Bereiche sind offen, also kein «der nächste».
+    o_zahl_wahl: [
+      'Wie weit zählen wir heute? Such dir einen Bereich aus.',
+      'Zahlen sind wie Kiesel im Bach: Es gibt immer noch einen mehr. Wo fangen wir an?',
+      '{Ayo!} Tippe an, bis wohin wir heute schwimmen.',
+    ],
+    // Eröffnung einer Zählrunde ohne Einführung, neben der ersten Aufgabe. Die ist immer eine Lese-Aufgabe,
+    // die das Zahlwort selbst zeigt: Da verrät ein Ausruf nichts.
+    o_zahl_start: [
+      '{Ayo!} Ich zähle meine Kiesel, und du zählst mit.',
+      'Auf Java zählen schon die kleinsten Otter. Jetzt bist du dran!',
+      'Heute schwimmen wir durch die Zahlen, eine nach der anderen.',
+    ],
+    // Vorspann zur Zählreihe auf der Einführungskarte; danach zählt er mit den Aufnahmen der Zahlen vor
+    o_zahl_vor: [
+      'Ich zähle dir vor. Hör gut zu:',
+      'So zählt man auf Indonesisch:',
+    ],
+    // Die Regel jedes Bereichs, über die Nummer gelesen: [0] 0–10, [1] 11–19, [2] die Zehner, [3] 21–99,
+    // [4] 100–999, [5] bis 1000 (BEREICHE in indo-zahlen.js). Kommt nach der Zählreihe und steht als
+    // Merkhilfe auf der Einführungskarte: also keine Klammer, die Karte zeigt den Text, wie er ist.
+    o_zahl_regel: [
+      'Bis neun hat jede Zahl ihr eigenes Wort. Ab zehn wird gebaut, wie mit Kieseln!',
+      'Von elf bis neunzehn hängt hinten dasselbe Wort an, wie das zehn in dreizehn. Bei elf steht davor nur die kurze Silbe für eins.',
+      'Vorne steht, wie viele Zehner es sind, hinten das Wort für Zehner. Bei einem Zehner ist es die kurze Silbe für eins.',
+      'Zuerst die Zehner, dann die Einer, genau in der Reihenfolge der Ziffern. Viel einfacher als das deutsche einundzwanzig!',
+      'Hunderter gehen wie Zehner: vorne wie viele, dahinter das Wort für Hunderter. Bei einem Hunderter steht wieder die kurze Silbe für eins.',
+      'Nach der grössten Zahl mit drei Ziffern kommt ein Tausender, wieder mit der kurzen Silbe für eins. Tausend Kiesel, das wäre ein Haufen!',
+    ],
+    // Vor der Detektiv-Frage, der ersten Aufgabe nach einer Einführung (ausser bei 0–10 und bis 1000): eine
+    // Zahl nach derselben Regel, die in der Zählreihe nicht vorkam, mit zwei Beispielen daneben
+    o_zahl_detektiv: [
+      'Jetzt bist du die Detektivin. Welche Zahl steckt dahinter?',
+      'Die Beispiele helfen dir. Rate mutig, welche Zahl das ist!',
+    ],
+    // «Zähl laut weiter» (nur mit Ton): Vorspann zu seinen zwei Zahlen, danach o_jetzt_du
+    o_zahl_mit_vor: ['Ich fange an:', 'Zähl mit mir:'],
+    // Nach «Gesagt!»: Vorspann zu den zwei Zahlen, die Nea sagen sollte. Er hat sie nicht gehört, darum
+    // vergleicht sie selbst.
+    o_zahl_weiter_vor: ['So geht es weiter:', 'Hör, ob es bei dir genauso klang:'],
+    // Auf der Schlusskarte, wenn der Bereich genau einen neuen Stern bekommt. Nichts darüber, welcher: Es kann
+    // der erste, der zweite oder der dritte sein.
+    o_zahl_stern: [
+      'Ein neuer Stern für diesen Bereich! Er glitzert wie ein Kiesel in der Sonne.',
+      'Schau, da leuchtet ein neuer Stern! {Hore!}',
+    ],
+    // Statt o_zahl_stern, wenn es zwei oder drei auf einmal sind (die Karte schreibt, wie viele)
+    o_zahl_sterne: ['Neue Sterne für diesen Bereich! Sie glitzern wie Kiesel in der Sonne.'],
+    // Auf der Schlusskarte mit dem Knopf «Weiter: …», den es erst ab zwei Sternen gibt und nur, wenn noch
+    // ein Bereich folgt
+    o_zahl_naechster: [
+      'Das sitzt! Magst du gleich im nächsten Bereich weiterzählen?',
+      '{Hebat!} Der nächste Bereich wartet schon auf dich.',
+    ],
+
+    /* Erklärung, wenn eine Aufgabe im Zählen zum ersten Mal kommt (einmal für immer, zaehlen.js merkt es
+       sich). Wie die des Kurses beschreiben sie die Oberfläche: Ziffern, der runde Hör-Knopf, Kacheln,
+       «Gesagt!», die Leertaste unten neben dem Bindestrich. Ändert sich dort etwas, ändern sich diese
+       Zeilen mit. Lauschen und Legen erklärt er wie im Kurs (o_erklaer_lauschen, o_erklaer_legen). */
+    // «Was heisst das?»: das Zahlwort lesen, die Ziffern antippen
+    o_erklaer_zahl_bedeutung: ['Welche Zahl ist das? Tippe die passenden Ziffern an.'],
+    // «Was hörst du?» mit Ziffern als Antworten
+    o_erklaer_zahl_hoeren: ['Hör gut zu und tippe die passenden Ziffern an. Der runde Knopf sagt die Zahl nochmal.'],
+    // Ziffern auf der Karte, das Zahlwort wählen
+    o_erklaer_zahl_finden: ['Hier stehen Ziffern. Tippe an, wie man die Zahl auf Indonesisch sagt.'],
+    // «Was kommt als Nächstes?»: ein Stück Zählreihe mit der Lücke am Schluss
+    o_erklaer_zahl_weiter: ['Zähl im Kopf weiter und tippe an, was in die Lücke gehört.'],
+    // Die Zahl aus Wortkacheln bauen, bis zu drei gehören nicht dazu
+    o_erklaer_zahl_bauen: ['Bau die Zahl aus den Kacheln. Achtung: Ein paar gehören nicht dazu.'],
+    // Die Dreher-Falle (nur 21–99): das deutsche Zahlwort, ohne Ziffern, aus Kacheln bauen
+    o_erklaer_zahl_dreher: ['Hier steht die Zahl auf Deutsch. Bau sie auf Indonesisch aus den Kacheln.'],
+    // «Pieks hat aufgeschrieben»; danach reicht Pieks seinen Zettel (pi_zahl_zettel)
+    o_erklaer_zahl_zettel: ['Pieks hat eine Zahl aufgeschrieben. Stimmt sie, oder hat er sich vertan?'],
+    // Die Ziffern stehen da, Nea tippt das Zahlwort (die Leertaste liegt rechts neben dem Bindestrich)
+    o_erklaer_zahl_schreiben: ['Jetzt schreibst du die Zahl in Wörtern. Den Abstand findest du unten neben dem Bindestrich.'],
+    // Das Diktat: hören und in Wörtern tippen
+    o_erklaer_zahl_diktat: ['Schreib auf, was du hörst. Der runde Knopf sagt die Zahl nochmal.'],
+    // «Zähl laut weiter» (nur mit Ton). Gleich danach kommt o_zahl_mit_vor («Ich fange an:»): darum hier nicht
+    // dieselben Worte.
+    o_erklaer_zahl_mitzaehlen: [
+      { t: 'Ich zähle zwei Zahlen vor, und du zählst laut zwei weiter. Danach tippst du auf «Gesagt!».',
+        s: 'Ich zähle zwei Zahlen vor, und du zählst laut zwei weiter. Danach tippst du auf Gesagt.' },
+    ],
+    // Die Paare am Schluss der Zählrunde
+    o_erklaer_zahl_paare: ['Links Indonesisch, rechts die Ziffern. Tippe immer zwei an, die zusammengehören.'],
+
+    /* Tipps im Zählen, nach dem ersten Fehlversuch und nach einer falschen Wahl. Welche Liste kommt, sagt die
+       Diagnose der Antwort (diagnose und tippListe in indo-zahlen.js); ohne Diagnose die Tipps des Kurses.
+       Jede Zeile stimmt auch ohne Ziffern auf der Karte (Diktat, Dreher-Falle, Weiterzählen, Lauschen),
+       ausser o_tipp_zahl_stelle: Die kommt nur, wo Ziffern zu sehen sind. */
+    // Zehner und Einer vertauscht: 32 für 23, «tujuh puluh empat» für 47
+    o_tipp_zahl_dreher: [
+      'Vorsicht, Zahlendreher! Auf Indonesisch kommen die Zehner zuerst, genau wie beim Schreiben.',
+      'Hier sagt man zuerst die Zehner und dann die Einer. Andersherum als im Deutschen!',
+      'Erst die Zehner, dann die Einer. So, wie man die Zahl mit Ziffern schreibt.',
+    ],
+    // -zehn und Zehner verwechselt: 30 für 13, 12 für 20
+    o_tipp_zahl_belas: [
+      'Elf bis neunzehn und die Zehner haben hinten verschiedene Wörter. Welches gehört hierher?',
+      'Schau aufs letzte Wort: Eines gehört zu elf bis neunzehn, das andere zu den Zehnern.',
+    ],
+    // satu statt der kurzen Silbe, sonst richtig: «satu belas» für 11, «satu ratus lima» für 105
+    o_tipp_zahl_se: [
+      'Bei zehn, elf, hundert und tausend wird eins zu einer kurzen Silbe vorne am Wort.',
+      'Hier steht eins nicht als eigenes Wort. Vorne am Wort genügt eine kurze Silbe.',
+    ],
+    // Fehlende Zehner mitgesagt oder verschoben: «seratus nol lima» für 105, 350 oder 35 für 305
+    o_tipp_zahl_null: [
+      'Null Zehner sagt man nicht mit. Was fehlt, lässt man einfach weg.',
+      'Schau auf die Zehner: Wenn keine da sind, kommt auch kein Wort dafür.',
+    ],
+    // Um eine Stelle verrutscht (40 für 400), nur wenn Ziffern auf der Karte stehen
+    o_tipp_zahl_stelle: ['Da ist eine Stelle verrutscht. Zähl die Ziffern noch einmal.'],
+    // Die richtigen Wörter in falscher Reihenfolge: «empat puluh lima tiga ratus» für 345
+    o_tipp_zahl_reihe: ['Die Wörter stimmen, die Reihenfolge noch nicht. Zuerst kommen die grossen Teile, dann die kleinen.'],
+    // Die richtigen Wörter, aber vor puluh oder ratus fehlt, wie viele es sind: «puluh empat» für 40
+    o_tipp_zahl_wieviele: ['Vor dem Wort für Zehner oder Hunderter steht immer, wie viele es sind.'],
+    // Das Wort für -zehn vorn statt hinten: 31 für 13, «belas lima» für 15
+    o_tipp_zahl_reihe_belas: ['Bei elf bis neunzehn kommt die Zehn ans Ende, genau wie im Deutschen.'],
+    // Dieselben Zehner, die Einer um eins verschoben (48 für 47), erst ab 21
+    o_tipp_zahl_nah: ['Ganz knapp! Schau noch einmal genau auf die Einer.'],
   };
 
   /* =====================================================================
@@ -648,7 +787,8 @@ const INDO_TEXTE = (() => {
      Freund. Nur Deutsch, keine Klammern, kein indonesisches Wort.
      Schlüssel 'pi_' + die Endung der Liste bei ihr; wo die Endung die
      Sprache nennt, ohne sie: p_fr_start → pi_start, p_fakt_franz →
-     pi_fakt. p_lichtung_zwei bekommt pi_lichtung_drei.
+     pi_fakt. p_lichtung_zwei bekommt pi_lichtung_drei. Ohne Gegenstück
+     bei ihr sind nur die Listen des Zählens (pi_zahl_*).
      Die Listen pi_rat_* und pi_staunt könnten auch die französischen
      Zeilen wörtlich übernehmen (gleiche Aufnahmen, nichts zu vertonen);
      hier stehen eigene, damit Nea nicht in beiden Kursen dasselbe hört.
@@ -721,6 +861,19 @@ const INDO_TEXTE = (() => {
       'Drei Freunde, eine Lichtung. Was darf es sein?',
       'Na, Lust auf Abwechslung? Hier warten Zahlen und gleich zwei Sprachen.',
       'Hier stehen wir zu dritt und warten auf dich. Zahlen oder Wörter?',
+    ],
+    // Im Zählen (zaehlen.js), ohne Gegenstück bei ihr: Er reicht Nea seinen Zettel mit einem Zahlwort und
+    // den Ziffern, die er dafür hält. Keine Zeile verrät, ob sie stimmen: Etwa vier von zehn Zetteln stimmen.
+    pi_zahl_zettel: [
+      'Ich habe eine Zahl auf Indonesisch aufgeschrieben. Stimmt das so?',
+      'Schau mal, ich habe geübt! Habe ich das richtig aufgeschrieben?',
+      'Hier, mein Zettel. Zahlen sind doch mein Fach, oder?',
+    ],
+    // Nea hat seinen Zahlendreher erwischt (sie sagt «Stimmt nicht», und er hatte Zehner und Einer
+    // vertauscht): statt pi_rat_falsch, nach der Rückmeldung des Otters
+    pi_zahl_dreher: [
+      'Erwischt! Ich habe die Zahl verdreht, wie wir es auf Deutsch machen.',
+      'Typisch Igel: zuerst die Einer! Hier geht das andersherum.',
     ],
   };
 
@@ -827,6 +980,9 @@ const INDO_TEXTE = (() => {
        iwort       die Einträge, wie sie beim Kennenlernen klingen: v 'i'
        iform       die einzelnen Formen, nach denen die Aufgaben fragen: v 'i'
        ilangsam    dasselbe langsam, wo es mehr als ein Wort ist: v 'il'
+       izahl       die Zahlwörter des Zählens (indo-zahlen.js), die es nicht
+                   schon als Vokabel gibt: v 'i'. Langsame gibt es keine:
+                   Das Zählen spielt eine Zahl langsam Stück für Stück.
      Die Kürzel der Vokabeln setzt VOK_INDO.vokabelClip. vorher und
      nachher werden nie gesprochen. Sie sagen der Stimme, in welcher
      Sprache und in welchem Ton die Aufnahme gemeint ist: vor den
@@ -901,7 +1057,32 @@ const INDO_TEXTE = (() => {
     for (const e of V_I.VOKABELN) jedeForm(e, (i, j) => vokabel(V_I.vokabelClip(e, i, j), e, 'iform'));
     for (const e of V_I.VOKABELN) vokabel(V_I.vokabelClip(e, undefined, undefined, true), e, 'ilangsam');
     for (const e of V_I.VOKABELN) jedeForm(e, (i, j) => vokabel(V_I.vokabelClip(e, i, j, true), e, 'ilangsam'));
+    // Zuletzt die Zahlwörter des Zählens: Die 17 Zahlen, die es in Pelajaran 2 schon als Karte gibt, nimmt
+    // dazu() nicht noch einmal, sie bleiben dieselbe Aufnahme in iwort
+    for (const c of zahlClips()) dazu(c);
     return liste;
+  }
+
+  // Die Zahlwörter aus indo-zahlen.js. Die Datei darf fehlen, dann gibt es keine. In Node kommt sie über
+  // require, und jeder andere Fehler darin bricht ab, statt still ohne die Zahlen weiterzumachen. Im Browser
+  // und im Service Worker ist es das Global ZAHLEN_INDO: Ist die Datei dort beim Laden abgebrochen, wirft
+  // schon typeof (das const bleibt für immer vor seiner Zuweisung), und der Service Worker soll die übrigen
+  // Aufnahmen des Otters trotzdem vorladen. Darum dort alles im try.
+  function zahlClips() {
+    if (N_I) {
+      let Z_I = null;
+      try {
+        Z_I = require('./indo-zahlen.js');
+      } catch (err) {
+        if (err.code !== 'MODULE_NOT_FOUND') throw err;
+      }
+      return Z_I ? Z_I.alleZahlClips() : [];
+    }
+    try {
+      return typeof ZAHLEN_INDO !== 'undefined' ? ZAHLEN_INDO.alleZahlClips() : [];
+    } catch (err) {
+      return [];
+    }
   }
 
   /* =====================================================================
@@ -911,9 +1092,19 @@ const INDO_TEXTE = (() => {
      ihren Listen läuft nur in Node (pruefe.mjs): Im Browser verdecken
      hier die eigenen PTEXTE ihre.
      ===================================================================== */
+  // Die Sonderlektion Zählen (zaehlen.js): Listen nur beim Otter, mit ihrer Zeilenzahl
+  const ZAEHLEN_LISTEN = {
+    o_zahl_hallo: 1, o_zahl_wahl: 3, o_zahl_start: 3, o_zahl_vor: 2, o_zahl_regel: 6, o_zahl_detektiv: 2,
+    o_zahl_mit_vor: 2, o_zahl_weiter_vor: 2, o_zahl_stern: 2, o_zahl_sterne: 1, o_zahl_naechster: 2,
+    o_erklaer_zahl_bedeutung: 1, o_erklaer_zahl_hoeren: 1, o_erklaer_zahl_finden: 1, o_erklaer_zahl_weiter: 1,
+    o_erklaer_zahl_bauen: 1, o_erklaer_zahl_dreher: 1, o_erklaer_zahl_zettel: 1, o_erklaer_zahl_schreiben: 1,
+    o_erklaer_zahl_diktat: 1, o_erklaer_zahl_mitzaehlen: 1, o_erklaer_zahl_paare: 1,
+    o_tipp_zahl_dreher: 3, o_tipp_zahl_belas: 2, o_tipp_zahl_se: 2, o_tipp_zahl_null: 2, o_tipp_zahl_stelle: 1,
+    o_tipp_zahl_reihe: 1, o_tipp_zahl_wieviele: 1, o_tipp_zahl_reihe_belas: 1, o_tipp_zahl_nah: 1,
+  };
   // Jede Liste, die der Kurs von ihm ruft, mit ihrer Zeilenzahl: alle ihre Listen mit o_ statt h_
-  // ausser denen ohne Gegenstück, dazu die neue o_tipp_doppelwort. Die Zahlen sind wie bei ihr;
-  // o_name_witz darf leer sein, denn die Zeile hängt am Namen.
+  // ausser denen ohne Gegenstück, dazu die neue o_tipp_doppelwort und die des Zählens. Die Zahlen sind
+  // wie bei ihr; o_name_witz darf leer sein, denn die Zeile hängt am Namen.
   const LISTEN = {
     o_vorstellen: 2, o_vorstellen_kurz: 1, o_name_witz: 1,
     o_gruss: 8, o_gruss_faellig: 5, o_lichtung: 5, o_kitzeln: 8, o_wort_vor: 3, o_keine_auswahl: 2,
@@ -931,36 +1122,43 @@ const INDO_TEXTE = (() => {
     o_paare: 3, o_paare_fertig: 3, o_ende: 6, o_ende_perfekt: 4, o_ende_muehsam: 4, o_nichts_faellig: 4,
     o_naechstes: 3, o_alles_reif: 2,
     o_album: 3, o_anziehen: 5, o_ausziehen: 2, o_zu_teuer: 2, o_stimme_an: 1,
+    ...ZAEHLEN_LISTEN,
   };
   // Ihre Listen ohne Gegenstück (oben: «Was es im Indonesisch nicht gibt») und seine ohne ihres
   const OHNE_GEGENSTUECK = ['h_unite_frage', 'h_unite_u1', 'h_unite_u2', 'h_unite_u3', 'h_unite_u4', 'h_kontrast',
     'h_erklaer_artikel', 'h_erklaer_akzent', 'h_tipp_akzent', 'h_tipp_akzent_zeichen', 'h_tipp_ligatur',
     'h_tipp_artikel_fehlt', 'h_tipp_genus', 'h_tipp_elision', 'h_tipp_artikel_ganz'];
-  const NUR_OTTER = ['o_tipp_doppelwort'];
+  const NUR_OTTER = ['o_tipp_doppelwort', ...Object.keys(ZAEHLEN_LISTEN)];
   // Pieks im Indonesisch: jede Liste mit ihrem Gegenstück im Französisch und der Zeilenzahl von dort
   const PIEKS_LISTEN = {
     pi_besuch: ['p_besuch', 2], pi_start: ['p_fr_start', 4], pi_rat_richtig: ['p_rat_richtig', 4],
     pi_rat_falsch: ['p_rat_falsch', 4], pi_rat_beide: ['p_rat_beide', 4], pi_rat_glueck: ['p_rat_glueck', 3],
     pi_staunt: ['p_staunt', 5], pi_fakt: ['p_fakt_franz', 3], pi_lichtung_drei: ['p_lichtung_zwei', 4],
   };
-  // Ein Vorspann endet auf einen Doppelpunkt und kommt nur mit seiner Vokabel; jede andere Zeile nie
+  // Pieks im Zählen (zaehlen.js): ohne Gegenstück bei ihr, nur die Zeilenzahl
+  const PIEKS_NUR_HIER = { pi_zahl_zettel: 3, pi_zahl_dreher: 2 };
+  // Ein Vorspann endet auf einen Doppelpunkt und kommt nur mit seiner Vokabel (im Zählen mit seinen
+  // Zahlen); jede andere Zeile nie
   const VORSPANN = ['o_wort_vor', 'o_kennen', 'o_kennen_satz', 'o_sag', 'o_auch', 'o_es_heisst', 'o_bedeutet',
-    'o_falsch_hoeren', 'o_nachgebaut'];
+    'o_falsch_hoeren', 'o_nachgebaut', 'o_zahl_vor', 'o_zahl_mit_vor', 'o_zahl_weiter_vor'];
   const MIT_NAMEN = ['o_vorstellen', 'o_vorstellen_kurz', 'o_name_witz', 'pi_besuch'];
   const MIT_FAST = ['o_tipp_zeichen', 'o_tipp_doppelwort', 'o_tipp_buchstabe'];
   // Keine Klammer vor der Antwort: Ein Ausruf, der zugleich eine Vokabel ist, verriete sie. o_kennen_satz
-  // steht an derselben Stelle wie o_kennen.
+  // steht an derselben Stelle wie o_kennen, im Zählen o_zahl_vor (Einführung), o_zahl_mit_vor (Nea zählt
+  // gleich weiter) und o_zahl_detektiv.
   const vorDerAntwort = liste => /^o_(tipp|erklaer)_/.test(liste)
-    || ['o_warten', 'o_wieder', 'o_kennen', 'o_kennen_satz', 'o_sag', 'o_paare'].includes(liste);
+    || ['o_warten', 'o_wieder', 'o_kennen', 'o_kennen_satz', 'o_sag', 'o_paare', 'o_zahl_vor', 'o_zahl_detektiv',
+      'o_zahl_mit_vor'].includes(liste);
   const AUSRUFE = ['Halo', 'Wah', 'Aduh', 'Maaf', 'Bagus', 'Bagus sekali', 'Hebat', 'Pintar', 'Keren', 'Betul', 'Sempurna',
     'Hore', 'Asyik', 'Ayo', 'Terima kasih', 'Tidak apa-apa', 'Sampai besok', 'Sampai jumpa'];
   // Deutsche Wörter, die wie eine Vokabel aussehen und mit Absicht deutsch dastehen (der falsche Freund)
   const DEUTSCH_GLEICH = ['haus', 'laut'];
   const KLASSEN = ['froh', 'dreht', 'schuettelt', 'jongliert'];
-  // Jeder Erfolg braucht eine Bedingung in indo.js: Kommt einer dazu, gehört er auch hierher
+  // Jeder Erfolg braucht eine Bedingung in indo.js (die beiden des Zählens rechnet indo-zahlen.js, indo.js
+  // holt sie über die Lektion): Kommt einer dazu, gehört er auch hierher
   const ERFOLG_IDS = ['indo_erstes', 'indo_runden10', 'indo_25', 'indo_100', 'indo_reif1', 'indo_reif50', 'indo_reifAlle',
     'indo_pelajaran', 'indo_saetze10', 'indo_ohr25', 'indo_schreiben25', 'indo_perfekt', 'indo_zwei', 'indo_drei',
-    'indo_partner', 'indo_doppel', 'indo_plauder'];
+    'indo_partner', 'indo_doppel', 'indo_plauder', 'indo_zahlen', 'indo_tausend'];
 
   function pruefen() {
     const fehler = [];
@@ -1050,8 +1248,12 @@ const INDO_TEXTE = (() => {
       if (!Array.isArray(PTEXTE[liste])) f('PTEXTE.' + liste + ' fehlt');
       else if (PTEXTE[liste].length !== n) f('PTEXTE.' + liste + ': ' + PTEXTE[liste].length + ' Zeilen statt ' + n);
     }
+    for (const [liste, n] of Object.entries(PIEKS_NUR_HIER)) {
+      if (!Array.isArray(PTEXTE[liste])) f('PTEXTE.' + liste + ' fehlt');
+      else if (PTEXTE[liste].length !== n) f('PTEXTE.' + liste + ': ' + PTEXTE[liste].length + ' Zeilen statt ' + n);
+    }
     for (const [liste, pool] of Object.entries(PTEXTE)) {
-      if (!(liste in PIEKS_LISTEN)) f('PTEXTE.' + liste + ' ruft der Kurs nicht');
+      if (!(liste in PIEKS_LISTEN) && !(liste in PIEKS_NUR_HIER)) f('PTEXTE.' + liste + ' ruft der Kurs nicht');
       if (Array.isArray(pool)) pool.forEach((e, i) => zeile('PTEXTE.' + liste + '[' + i + ']', e, 'p', liste));
     }
     for (const liste of LEBHAFT) if (!OTEXTE[liste]) f('LEBHAFT nennt die unbekannte Liste ' + liste);
@@ -1108,9 +1310,9 @@ const INDO_TEXTE = (() => {
     }
 
     // Die Aufnahmen: jede in einer Stimme des Otters oder von Pieks, in ihrer Gruppe, mit ihrem Tempo,
-    // ohne übrige Klammer, und nie zwei Texte auf derselben Datei
+    // ohne übrige Klammer, beim Otter ohne Satz danach, und nie zwei Texte auf derselben Datei
     const L = T_I.LEHRER.o;
-    const GRUPPE = { [L.de]: ['otter'], [L.fremd]: ['otter'], [L.wort]: ['iwort', 'iform'], [L.langsam]: ['ilangsam'], p: ['pieks'] };
+    const GRUPPE = { [L.de]: ['otter'], [L.fremd]: ['otter'], [L.wort]: ['iwort', 'iform', 'izahl'], [L.langsam]: ['ilangsam'], p: ['pieks'] };
     const TEMPO = { [L.wort]: 0.85, [L.langsam]: 0.7 };
     const dateien = new Map();
     for (const c of alleIndoClips()) {
@@ -1122,6 +1324,9 @@ const INDO_TEXTE = (() => {
       if (c.tempo !== (TEMPO[c.v] || 1)) f(wo + ': Tempo ' + c.tempo);
       // Der gedachte Satz davor legt die Sprache fest; nur Pieks braucht keinen
       if (c.v !== 'p' && !c.vorher) f(wo + ': ohne Zusammenhang davor');
+      // Einen gedachten Satz danach bekommt Percik nie: Seine Stimme hängte dessen ersten Laut an die
+      // Aufnahme (siehe alleIndoClips). Das gilt auch für jede neue Gruppe.
+      if (T_I.stimmeVon(c) === 'o' && c.nachher) f(wo + ': mit Satz danach');
       const datei = T_I.clipDatei(c), wie = c.v + ' ' + c.s.normalize('NFC');
       if (dateien.has(datei) && dateien.get(datei) !== wie) {
         f('zwei Aufnahmen, eine Datei ' + datei + ': «' + dateien.get(datei) + '» und «' + wie + '»');

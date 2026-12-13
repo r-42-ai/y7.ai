@@ -2687,8 +2687,14 @@ function stufenMenueAuf() {
   if (!m.hidden) { m.hidden = true; return; }
   const fr = bildschirm === 'franz', a = fr ? aktiverKurs() : null;
   $('popStufen').innerHTML = STUFEN_REIHE.map(s => `<button type="button" class="stufe-btn${s === sitzung.stufe ? ' an' : ''}" data-stufe="${s}">${STUFEN[s]}</button>`).join('');
+  // Hat ein Kurs eine Sonderlektion (beim Indonesisch das Zählen), steht sie gleich unter ihm. Läuft sie, ist sie
+  // das Thema, das gerade dran ist, nicht der Kurs.
   $('popThemen').innerHTML = Object.entries(THEMEN).map(([id, th]) => `<button type="button" class="pop-thema${!fr && id === sitzung.thema ? ' an' : ''}" data-thema="${id}"><svg viewBox="0 0 80 80"><use href="#${th.icon}"/></svg>${th.name}</button>`).join('')
-    + kurseDa().filter(k => figurDa(k.lehrer)).map(k => `<button type="button" class="pop-thema${a === k ? ' an' : ''}" data-fach="${k.key}"><svg viewBox="0 0 80 80"><use href="#${k.icon}"/></svg>${k.name}</button>`).join('');
+    + kurseDa().filter(k => figurDa(k.lehrer)).map(k => {
+      const lektion = k.modul().lektionName(), laeuft = a === k && k.modul().lektionLaeuft();
+      return `<button type="button" class="pop-thema${a === k && !laeuft ? ' an' : ''}" data-fach="${k.key}"><svg viewBox="0 0 80 80"><use href="#${k.icon}"/></svg>${k.name}</button>`
+        + (lektion ? `<button type="button" class="pop-thema${laeuft ? ' an' : ''}" data-lektion="${k.key}"><svg viewBox="0 0 80 80"><use href="#${k.icon}"/></svg>${esc(lektion)}</button>` : '');
+    }).join('');
   const r = $('themaChip').getBoundingClientRect();
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - 290)) + 'px';
   m.style.top = r.bottom + 8 + 'px';
@@ -2706,15 +2712,27 @@ function stufenMenueAuf() {
 }
 $('stufenMenue').addEventListener('click', e => {
   const s = e.target.closest('[data-stufe]'), t = e.target.closest('[data-thema]'), f = e.target.closest('[data-fach]');
+  const l = e.target.closest('[data-lektion]');
   const nach = f ? kurseDa().find(k => k.key === f.dataset.fach) : null;
+  // Der Kurs, dessen Sonderlektion gewählt ist
+  const lk = l ? kurseDa().find(k => k.key === l.dataset.lektion) : null;
   $('stufenMenue').hidden = true;
   if (bildschirm === 'franz') {
     // Aus einem Kurs zu einem Rechenthema: still verlassen, Pieks übernimmt. Zu einem anderen Kurs: dort beginnen.
+    // Zur Sonderlektion: Ein anderer Kurs geht still, eine Runde des eigenen endet (lektionOeffnen); läuft sie
+    // schon, bleibt sie. Zum eigenen Kurs aus seiner Sonderlektion: Dann beginnt eine Runde.
     const a = aktiverKurs();
     if (t && a) { a.modul().verlassen(true); trainingStarten(t.dataset.thema, stand.stufe[t.dataset.thema]); }
-    else if (nach && a && nach !== a) { a.modul().verlassen(true); nach.modul().starten('runde'); }
+    else if (lk) {
+      if (a && a !== lk) a.modul().verlassen(true);
+      if (!lk.modul().lektionLaeuft()) lk.modul().lektionOeffnen();
+    } else if (nach && a && (nach !== a || a.modul().lektionLaeuft())) {
+      if (nach !== a) a.modul().verlassen(true);
+      nach.modul().starten('runde');
+    }
     return;
   }
+  if (l) { if (lk) lk.modul().lektionOeffnen(); return; }
   if (f) { if (nach) nach.modul().starten('runde'); return; }
   if (s && s.dataset.stufe !== sitzung.stufe) stufeWechseln(s.dataset.stufe);
   else if (t && t.dataset.thema !== sitzung.thema) trainingStarten(t.dataset.thema, stand.stufe[t.dataset.thema]);

@@ -251,7 +251,7 @@ function Kurs(K) {
 
   let R = null;          // die laufende Runde
   let lauf = null;       // die Aufgabe, die gerade auf der Karte steht
-  let zustand = 'aus';   // was der Kurs-Bildschirm zeigt: 'aus' | 'frage' | 'runde' | 'ernte' | 'leer' | 'bereit'
+  let zustand = 'aus';   // was der Kurs-Bildschirm zeigt: 'aus' | 'frage' | 'runde' | 'ernte' | 'leer' | 'bereit' | 'lektion'
   let kartenTag = null;  // an welchem Tag die leere Karte, die Ernte oder die Karte «Ein neuer Tag» kam (neuerTag)
   // Jeder Wechsel auf dem Bildschirm zählt hoch. Ein Ablauf, der auf etwas wartet, sieht daran,
   // ob er danach noch dran ist.
@@ -319,6 +319,8 @@ function Kurs(K) {
     $(K.ids.woerter).addEventListener('click', () => { Ton.tipp(); fensterAuf('album', K.tab); });
     $(K.ids.auswahl).addEventListener('click', () => { Ton.tipp(); fensterAuf('album', auswahlZiel()); });
     karteZeichnen();
+    // Die Sonderlektion richtet ihren Chip auf der Karte selbst ein; öffnen kann sie nur der Kurs (seine Bühne)
+    modulRuf('einrichten', { oeffnen: () => lektionStarten() });
   }
 
   /* ---------- Wo der Kurs steht ---------- */
@@ -543,8 +545,14 @@ function Kurs(K) {
     box.innerHTML = '';
     box.classList.remove('hinweis');
   }
-  // Alles der letzten Runde weg: Wer noch wartet, ist nicht mehr dran
+  // Alles der letzten Runde weg: Wer noch wartet, ist nicht mehr dran. Eine Sonderlektion endet zuerst, und
+  // zwar nur einmal: Ruft sie dabei selbst verlassen(), läuft sie schon nicht mehr.
   function aufhoeren() {
+    if (lektion) {
+      const m = lektion;
+      lektion = null;
+      try { m.aufhoeren(); } catch (e) { setTimeout(() => { throw e; }); }
+    }
     zug++;
     lauf = null;
     R = null;
@@ -567,6 +575,102 @@ function Kurs(K) {
     if (bildschirm !== 'franz') zeigeBildschirm('franz');
     zielAuf(WER);
     blaseLeeren();
+  }
+
+  /* ---------- Sonderlektion: etwas Eigenes auf der Bühne dieses Kurses ----------
+     K.lektion (beim Otter das Zählen, zaehlen.js) oder nichts. Sie steht auf derselben Bühne, mit derselben
+     Lehrerin, Blase, Karte und Eingabe, aber ohne Lernstand und Runde des Kurses: Sie bekommt nur Werkzeuge
+     (api unten). Solange sie läuft, ist zustand 'lektion'; aufhoeren() beendet sie (Haus, Menü, Kurs-Karte,
+     anderer Kurs). «Lektion» und nicht «Gast»: Buehne.gast und svg.gast sind schon der kleine Pieks.
+     Französisch hat keine: Jede Weiche fragt zuerst nach lektion oder lektionModul(), und beide sind dort
+     immer null. Jeder Ruf in die Lektion geht durch try: Ein Fehler darin wird sichtbar, hält aber den Kurs
+     nicht auf. */
+  let lektion = null;
+  // Die Lektion, wenn es sie gibt: K.lektion ist ein Getter, der selbst nachsieht, ob ihre Dateien geladen sind
+  function lektionModul() {
+    try {
+      const m = K.lektion;
+      return m && m.da() ? m : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  // Ein Ruf in die Lektion: Fehlt die Funktion oder wirft sie, kommt undefined zurück
+  function rufIn(m, name, w) {
+    try {
+      return m && typeof m[name] === 'function' ? m[name](...w) : undefined;
+    } catch (e) {
+      setTimeout(() => { throw e; });
+      return undefined;
+    }
+  }
+  // Was die Lektion als Ganzes kann (Chip, Eltern, Zurücksetzen, Erfolge), auch wenn sie gerade nicht läuft
+  const modulRuf = (name, ...w) => rufIn(lektionModul(), name, w);
+  // Was die Bühne bei der laufenden Lektion auslöst
+  const lektionRuf = (name, ...w) => rufIn(lektion, name, w);
+  // Der Kopf der Karte in der Lektion, gebaut wie in einer Runde (kartenKopf, ketteZeichnen): Titel, eine Perle je
+  // beurteilte Aufgabe mit «3/10» daneben (schmal, auf dem Handy, steht nur das), die Äpfel der Aufgabe
+  function lektionKopf({ titel = '', perlen = null, nr = 0, aepfel = 0 } = {}) {
+    const p = perlen || [];
+    $('frNr').textContent = titel;
+    $('frKette').innerHTML = p.map(x => {
+      const k = KETTE[x] || (x === 'jetzt' ? 'jetzt' : '');
+      return '<i' + (k ? ' class="' + k + '"' : '') + '></i>';
+    }).join('') + (p.length ? '<b class="fr-kette-zahl">' + nr + '/' + p.length + '</b>' : '');
+    $('frBelohnung').hidden = !(aepfel > 0);
+    $('frBelohnungN').textContent = '+' + aepfel;
+  }
+  // Chip auf der Karte, Eintrag im Menü, Knopf auf der leeren Karte. wahl: was die Lektion gleich zeigen soll
+  // (beim Zählen ein Bereich), sonst null.
+  function lektionStarten(wahl) {
+    const m = lektionModul();
+    if (!m) return;
+    Buehne.sperren();
+    audio();
+    Ton.tipp();
+    Stimme.stopp();
+    if (!$('fenster').hidden) fensterZu();
+    $('stufenMenue').hidden = true;
+    // Endet auch eine Runde oder eine Lektion, die noch lief
+    aufhoeren();
+    bildschirmAuf();
+    // Wer seine Vorstellung verpasst hat, hört sie hier
+    const rede = vorstellen();
+    zustand = 'lektion';
+    lektion = m;
+    zug++;
+    // Sie beginnt auf einer leeren Karte, auch ohne Kopf und Perlen der letzten Runde
+    karteLeeren('');
+    eingabeKlasse('');
+    lektionKopf();
+    const dran = () => lektion === m && amZug();
+    // Was die Bühne verändert, wirkt nur, solange genau diese Lektion läuft: Eine Uhr, die nach ihrem Ende noch
+    // feuert, trifft sonst die Karte einer Runde
+    const nurSie = fn => (...w) => (lektion === m ? fn(...w) : undefined);
+    const api = {
+      wer: WER, svg, fach: K.fach, hz, pz, liste, bewegung, tippZeilen,
+      fensterAbwarten, stilleAbwarten, offenMerken, apfelVon, dran,
+      karteLeeren: nurSie(karteLeeren), knoepfeAus: nurSie(knoepfeAus), eingabeKlasse: nurSie(eingabeKlasse),
+      karteKlasse: nurSie(karteKlasse), loesungWeg: nurSie(loesungWeg), einblenden: nurSie(einblenden),
+      hoerKnoepfe: nurSie(hoerKnoepfe), kopf: nurSie(lektionKopf), verlassen: nurSie(() => verlassen()),
+      // Wie sagZu bei einer Aufgabe: Ist die Lektion weg (oder gilt() nicht mehr), schweigt sie; ist ein Fenster
+      // offen, spricht sie, sobald es zu ist und dann noch alles gilt
+      sagWenn(gilt, teile, wer = WER) {
+        const noch = () => dran() && (!gilt || !!gilt());
+        if (!noch()) return Promise.resolve(false);
+        if ($('fenster').hidden) return sagMehrAls(wer, teile);
+        return fensterAbwarten(noch).then(ja => (ja ? sagMehrAls(wer, teile) : false));
+      },
+    };
+    try {
+      m.start(api, wahl || null, rede);
+    } catch (e) {
+      // Scheitert sie gleich am Anfang, räumt sie auf (aufhoeren), und Nea steht wieder auf der Lichtung
+      setTimeout(() => { throw e; });
+      verlassen();
+      return;
+    }
+    kopfZeigen();
   }
 
   /* ---------- Start ---------- */
@@ -1286,6 +1390,8 @@ function Kurs(K) {
   function chip() {
     const c = klein => ({ name: K.name, klein, icon: K.lehrer.icon });
     try {
+      // In der Lektion zeigt der Knopf ihren Namen und wo sie steht; was sie nicht sagt, kommt vom Kurs
+      if (lektion) return Object.assign(c(''), lektionRuf('chip'));
       if (zustand === 'frage') return c('Erste Runde');
       if (zustand === 'leer') return c('Alles geübt');
       if (zustand === 'bereit') return c('Neue Runde');
@@ -1408,7 +1514,10 @@ function Kurs(K) {
       + '<div class="fr-ernte-titel">' + (frei ? 'Noch nichts zum Üben' : 'Für heute ist alles geübt') + '</div>'
       + '<div class="fr-klein">' + (frei ? 'Lerne zuerst ein paar Wörter kennen.' : morgen) + '</div>';
     const freiDa = !frei && gekannteAktive() > 0;
+    // Hat der Kurs nichts mehr, geht seine Sonderlektion immer (beim Otter das Zählen)
+    const m = lektionModul();
     $('frFeld').innerHTML = (freiDa ? '<button type="button" class="fr-knopf" id="frFrei">Frei üben</button>' : '')
+      + (m ? '<button type="button" class="fr-knopf leise" id="frLektion">' + esc(m.name) + '</button>' : '')
       + '<button type="button" class="fr-knopf leise" id="frHeim">Zur Lichtung</button>';
     eingabeKlasse('ende');
     kartenTag = heuteTag();
@@ -1497,6 +1606,7 @@ function Kurs(K) {
     if (b.id === 'frNochmal') starten(R ? (R.modus === 'frei' ? 'frei' : 'runde') : 'runde', R ? R.gruppe : null);
     else if (b.id === 'frFrei') starten('frei');
     else if (b.id === 'frLos') starten('runde');
+    else if (b.id === 'frLektion') lektionStarten();
     else if (b.id === 'frHeim') {
       Ton.tipp();
       verlassen();
@@ -1516,6 +1626,7 @@ function Kurs(K) {
   function taste(e) {
     wach();
     if (!amZug() || !e) return false;
+    if (lektion) return !!lektionRuf('taste', e);
     const k = e.key;
     if (zustand === 'frage') {
       // 1, 2, … wählen die Unité in ihrer Reihe
@@ -1566,6 +1677,11 @@ function Kurs(K) {
   function wach() {
     tipps++;
     if (szeneWeg) szeneWeg();
+    // In der Lektion gibt es weder eine Aufgabe des Kurses noch seinen neuen Tag: Sie weiss selbst, was ein Tipp weckt
+    if (lektion) {
+      lektionRuf('wach');
+      return;
+    }
     if (lauf && !lauf.geurteilt) warteUhr(lauf);
     // Ein neuer Tag auf der leeren Karte oder der Ernte. Ein Tipp auf einen Knopf tut, was der Knopf sagt:
     // Jeder rechnet mit dem Tag, an dem er getippt wird. Jeder andere Tipp zeigt die Karte von heute und löst
@@ -1579,6 +1695,10 @@ function Kurs(K) {
   }
   // #stimmeBtn auf dem Kurs-Bildschirm, nachdem app.js umgeschaltet hat
   function stimmeUm() {
+    if (lektion) {
+      lektionRuf('stimmeUm');
+      return;
+    }
     const l = lauf;
     if (stand.stimme) {
       sagAls(WER, hz('h_stimme_an'));
@@ -1818,6 +1938,9 @@ function Kurs(K) {
         + '<div class="fr-eltern-unites">' + unites + '</div>'
         + '<p class="klein"><span class="fr-farbe gekannt">■</span> kennengelernt &nbsp; <span class="fr-farbe frucht">■</span> ' + esc(K.stufen.mit) + '</p>'
         + (schwer ? '<h3>Am schwierigsten</h3><ol class="fr-schwer">' + schwer + '</ol>' : '')
+        // Die Sonderlektion hat hier ihre eigene Zeile (beim Otter das Zählen). Scheitert sie, fehlt nur diese
+        // Zeile, nicht der Block mit dem Knopf zum Löschen.
+        + (modulRuf('elternHTML') || '')
         + '<div class="einstellung"><span>Neue Wörter pro Tag</span><span class="wahl-knoepfe" data-fr-set="neuProTag">'
         + L().K.NEU_WAHL.map(n => '<button type="button" data-wert="' + n + '" class="' + (kursStand.neuProTag === n ? 'an' : '') + '">' + n + '</button>').join('')
         + '</span></div>'
@@ -1873,7 +1996,10 @@ function Kurs(K) {
     const neu = L().neu();
     for (const k of Object.keys(neu)) if (!BLEIBT.includes(k)) kursStand[k] = neu[k];
     sichern();
-    // Eine laufende Runde kennt die alten Karten: Sie endet, dahinter steht wieder die Lichtung
+    // Die Sonderlektion löscht ihren eigenen Stand mit (er liegt nie im Stand des Kurses)
+    modulRuf('zuruecksetzen');
+    // Eine laufende Runde kennt die alten Karten: Sie endet, dahinter steht wieder die Lichtung. Eine laufende
+    // Lektion ebenso.
     aufhoeren();
     if (amZug()) {
       Stimme.stopp();
@@ -1933,6 +2059,8 @@ function Kurs(K) {
       if (!kursStand) return {};
       const n = erfolgZahlen(), fort = {};
       for (const id of K.erfolge.balken) fort[id] = [+n[K.erfolge.zahl[id][0]] || 0, soll(id)];
+      // Die Erfolge der Sonderlektion zählt sie selbst (beim Zählen: Bereiche «4/6»)
+      Object.assign(fort, modulRuf('fortschritt'));
       return fort;
     } catch (e) {
       return {};
@@ -1944,6 +2072,8 @@ function Kurs(K) {
   // (K.erfolge.mitFigur), solange sie nicht auf der Lichtung steht (ihr Kurs fehlt).
   function erfolgVersteckt(id) {
     try {
+      // Was der Kurs sonst noch versteckt (K.erfolge.versteckt: beim Otter die Erfolge des Zählens ohne die Lektion)
+      if (K.erfolge.versteckt && K.erfolge.versteckt(id)) return true;
       const nur = K.erfolge.mitStimme, wer = K.erfolge.mitFigur && K.erfolge.mitFigur[id];
       if (wer && !figurDa(wer)) return true;
       return !!nur && nur.includes(id) && Stimme.hat(V().vokabelClip(V().VOKABELN[0])) === false;
@@ -1963,11 +2093,26 @@ function Kurs(K) {
     aktiv: () => Buehne.aktiv === self,
     zeile: name => (name.startsWith('p_') ? pz(name) : hz(name)),
     eintraege: () => V().VOKABELN.length,
+    // Die Sonderlektion für das Menü in app.js: öffnen, läuft sie, wie heisst sie (null: Der Kurs hat keine)
+    lektionOeffnen: wahl => lektionStarten(wahl),
+    lektionLaeuft: () => !!lektion,
+    lektionName: () => { const m = lektionModul(); return m ? m.name : null; },
   };
+  // Was auf der Bühne geschieht, geht an die Lektion, solange sie läuft; einen neuen Tag kennt sie nicht
   Buehne.anmelden(self, {
-    pruefen: () => { if (lauf && !lauf.geurteilt) Uebungen.pruefen(); },
-    weissNicht: () => { if (lauf && !lauf.geurteilt) Uebungen.weissNicht(); },
-    weiter: weiterGehen, karteKlick, feldKlick, neuerTag, aufhoeren,
+    pruefen: () => {
+      if (lektion) lektionRuf('pruefen');
+      else if (lauf && !lauf.geurteilt) Uebungen.pruefen();
+    },
+    weissNicht: () => {
+      if (lektion) lektionRuf('weissNicht');
+      else if (lauf && !lauf.geurteilt) Uebungen.weissNicht();
+    },
+    weiter: () => (lektion ? lektionRuf('weiter') : weiterGehen()),
+    karteKlick: e => (lektion ? lektionRuf('karteKlick', e) : karteKlick(e)),
+    feldKlick: e => (lektion ? lektionRuf('feldKlick', e) : feldKlick(e)),
+    neuerTag: () => (lektion ? false : neuerTag()),
+    aufhoeren,
   });
   return self;
 }
