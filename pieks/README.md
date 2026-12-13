@@ -10,7 +10,8 @@ die 210 Französisch-Vokabeln aus dem Schulbuch bei (Unité 1 bis 4). Sein Freun
 Indonesisch bei (Pelajaran 1 bis 6). Alle drei sprechen mit aufgenommenen Stimmen
 (ElevenLabs: «Lucy Fennek», «Lucie» und «Kak Ceria»). Gebaut für das Tablet (quer und
 hochkant), läuft auch am Computer und auf dem Handy. Der frühere Vokabeltrainer unter
-`/fr/` ist hier aufgegangen; sein Fortschritt wurde nicht übernommen.
+`/fr/` ist hier aufgegangen; sein Fortschritt wurde nicht übernommen. Bis Dezember 2026
+leitete `/fr/` noch hierher weiter, seither ist es gelöscht.
 
 ## Ablauf
 - **Pieks wecken**: Beim Öffnen schläft Pieks als Stachelkugel. Der Tipp zum Wecken
