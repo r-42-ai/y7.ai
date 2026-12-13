@@ -139,8 +139,8 @@ des Kurses zu ändern.
   das Zählen wie der Kurs (`KURS_FILES` in `sw.js`).
 - `indo-zahlen.js` (`ZAHLEN_INDO`) rechnet alles ohne Bildschirm: die Zahlwörter hin und
   zurück, aus welchen Aufnahmen eine Zahl besteht, Planer, Aufgaben, Diagnose und Stand.
-  `zaehlen.js` zeigt es auf Perciks Bühne. `node pieks/pruefe.mjs` prüft es in der
-  letzten seiner 22 Prüfungen (21).
+  `zaehlen.js` zeigt es auf Perciks Bühne. `node pieks/pruefe.mjs` prüft es in
+  Prüfung 21 (von 23; die letzte gilt dem Service Worker).
 
 ## So lernt Nea die Wörter
 1. Aus 210 Einträgen werden 209 **Karten** in 25 Lernzielen. Im Album, im Wörterheft des
@@ -325,18 +325,50 @@ ein Kurs braucht:
   Mathe-Igel schon installiert hat, bekommt das Französisch und das Indonesisch von
   selbst dazu.
 - Installiert startet sie im Vollbild und läuft auch ohne Internet: Der Service Worker
-  (`sw.js`) speichert die App und holt nach dem Start alles, was oft gebraucht wird:
-  die Sätze von Pieks, den Besuchern, Pirouette und Percik, alle Vokabeln und die
+  (`sw.js`) speichert die App und holt, solange sie offen ist, alles, was oft gebraucht
+  wird: die Sätze von Pieks, den Besuchern, Pirouette und Percik, alle Vokabeln und die
   Zahlwörter des Zählens. Fakten kommen beim ersten Hören dazu.
+- Er holt in Schüben: Nach 25 Sekunden beginnt er keinen neuen Abruf mehr, und er hält
+  dafür kein Ereignis offen. Die App bittet nach dem Start, nach einem Update, wenn sie
+  wieder vorn ist und dazu jede Dreiviertelminute um den nächsten Schub. Ein
+  minutenlanger Auftrag an den Service Worker kann in Safari die Anfragen der App
+  aufhalten: Bei Capy hingen so nach einem grossen Update die Aufnahmen. Die Bitte heisst
+  `schub`; ältere Service Worker hielten auf `vorladen` ein Ereignis offen, bis alles
+  geladen war, und liessen den neuen so lange nicht übernehmen.
+- Ob eine Aufnahme schon da ist, schlägt er einzeln nach, nie mit `keys()`: Dafür liest
+  Safari jede gespeicherte Aufnahme von der Platte, und so lange wartet jede gespeicherte
+  Aufnahme, die die App abspielen will. Gemessen im iPhone-Simulator mit 2200 Aufnahmen:
+  45 ms ohne, 7.5 bis 21 s während `keys()`, 20 bis 170 ms, während er einzeln
+  nachschlägt. Ist alles da, legt er die Marke `vorgeladen.txt` in den Speicher, mit
+  einem Prüfwert über alle Aufnahmen, die es zu holen gibt; beim nächsten Start genügen
+  die Liste und ein Blick auf die Marke. Kommen Aufnahmen dazu, passt der Prüfwert nicht
+  mehr, und er schlägt einmal alle nach. Weil Pieks auf dem iPad tagelang offen bleiben
+  kann, sieht er so auch alle zehn Minuten nach, mit der Liste vom Server: Der Browser
+  hielte sie sonst zehn Minuten lang für frisch und gäbe kurz nach einem Update noch die
+  alte. Diese frische Liste speichert er auch, sonst fiele ein Nachsehen ohne Netz auf
+  eine ältere zurück, und er schlüge wieder alle nach. Wird die Uhr des Geräts
+  zurückgestellt, sieht er gleich nach. `pruefe.mjs` hält das in Prüfung 22 fest.
 - Geholt wird nur, was in `audio/vorhanden.json` steht. Ohne Netz gilt eine Aufnahme,
   die nicht gespeichert ist, einfach als fehlend: Die App zeigt dann den Text.
 - Seite, Skripte und `vorhanden.json` kommen zuerst aus dem Netz, damit Änderungen
   sofort ankommen. Aufnahmen kommen zuerst aus dem Speicher: Der Name einer Aufnahme
   ist ein Prüfwert über ihren Text, unter einem Namen ändert sich also nie der Inhalt.
   So wartet auf langsamem WLAN keine Hör-Aufgabe auf den Server.
-- Scheitert beim Vorladen ein Abruf, fehlt nur diese Aufnahme bis zum nächsten Start;
-  nach einer kurzen Pause geht es weiter. Erst fünf Fehlschläge in Folge (rund 15 s)
-  gelten als «kein Netz», dann versucht es der nächste Start wieder.
+- Scheitert beim Vorladen ein Abruf, kommt diese Aufnahme ans Ende der Reihe, und nach
+  einer kurzen Pause geht es weiter. Erst fünf Fehlschläge in Folge (rund 15 s)
+  gelten als «kein Netz», dann versucht es der nächste Schub wieder. Ein Abruf, der
+  hängt (die Verbindung schweigt, ohne abzubrechen), gilt nach 20 Sekunden als
+  gescheitert, wie in der App: Sonst wartete das Vorladen auf ihn, solange die App offen
+  ist. Fehlt eine Aufnahme auf dem Server (404), geht es gleich mit der nächsten weiter.
+  Jede andere Antwort ohne Aufnahme (503 bei einer Störung, 429, wenn GitHub bremst)
+  zählt als Fehlschlag, mit Pause: So fragt er bei einer Störung je Schub fünfmal, nicht
+  nach allen, die fehlen. Ans Ende der Reihe kommt so eine Aufnahme aber nicht, er
+  versucht sie beim nächsten Nachsehen wieder. So hält eine einzelne, die immer so
+  antwortet, die anderen nicht auf, auch nicht in Chrome, das den Service Worker zwischen
+  zwei Bitten beendet.
+- Eine schon offene App zeigt Neues erst nach einem Neustart: Die Seite lädt sich nicht
+  selbst neu, und auf dem iPad läuft Pieks oft tagelang weiter. Nach einem Update dort
+  Pieks im App-Umschalter wegwischen und mit Internet neu öffnen.
 - Eine neue Datei der App gehört auch in `FILES` in `sw.js`, sonst fehlt sie ohne Netz,
   bis sie einmal online geladen wurde. Aber erst, wenn es sie auf dem Server gibt: Fehlt
   eine, scheitert die ganze Installation. Die Dateien des Otters und seines Kurses mit dem

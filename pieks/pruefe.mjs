@@ -8,7 +8,8 @@
  * Aufnahmen (auch indo-texte.js, wo es da ist), Stimmen, die Erfolge und die
  * Namen, die sich die Skripte im Browser und im Service Worker teilen. 21
  * Perciks Sonderlektion Zählen: Zahlwörter, Planer, Aufgaben, Diagnose und
- * Stand (indo-zahlen.js) und die Namen der Listen, die zaehlen.js ruft.
+ * Stand (indo-zahlen.js) und die Namen der Listen, die zaehlen.js ruft. 22 den
+ * Service Worker (sw.js in einer Attrappe): Vorladen in Schüben.
  *
  * Nutzung:
  *   node pieks/pruefe.mjs        Ende 0 = alles stimmt, sonst 1 und eine Liste
@@ -4371,6 +4372,531 @@ indoPruefung(21, 'Zählen mit Percik: Zahlwörter, Pelajaran 2, Aufnahmen, Plane
   return hinweis.join('; ');
 });
 
+/* ---------- 22 · Service Worker: Vorladen in Schüben ---------- */
+
+// sw.js in einer nachgebauten Umgebung: Speicher, Netz und Uhr sind Attrappen. Die Uhr springt zum nächsten
+// Termin (ein Abruf ist fertig, eine Pause oder eine Frist um), sobald sonst nichts mehr geschieht. Geprüft wird,
+// was Safari nicht mag: Das Vorladen hält kein Ereignis offen (bei Capy hingen Aufnahmen, solange der Service
+// Worker minutenlang eines offen hielt), beginnt nach SCHUB keinen neuen Abruf mehr und macht bei der nächsten
+// Bitte dort weiter. Den ganzen Speicher liest es nie (keys()): Solange Safari das tut, wartet jede gespeicherte
+// Aufnahme der App, im Simulator 7 bis 21 s. Es schlägt einzeln nach, und ist alles da, genügen beim nächsten
+// Start und alle NACHSEHEN die Liste und ein Blick auf die Marke. Ein Abruf, der hängt, hält es nicht auf, eine
+// Störung beim Server (503, 429) bremst es, und was es speichert, liefert der fetch-Handler ohne Netz.
+pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes Ereignis, ohne keys(), mit Marke für «alles da», Frist für hängende Abrufe, Nachsehen alle zehn Minuten', async melde => {
+  const SCOPE = 'https://y7.ai/pieks/';
+  const LISTE = SCOPE + 'audio/vorhanden.json';
+  const liste = JSON.parse(readFileSync(join(DIR, 'audio', 'vorhanden.json'), 'utf8'));
+  let listeJetzt = liste;
+  let jetzt = Date.UTC(2026, 11, 13);
+  let uhrVersatz = 0; // so weit geht die Uhr des Geräts anders als jetzt (zurückgestellt: negativ)
+  let dauer = 1000; // so lange dauert der Abruf einer Aufnahme
+  let netzWeg = false;
+  let listeHaengt = false;
+  let listeStockt = false; // die Liste antwortet, aber ihr Inhalt bleibt stecken
+  let stoerung = 0; // ausser 0: jede Aufnahme antwortet mit diesem Status (503, 429)
+  let listePutScheitert = false; // die Liste lässt sich nicht speichern (Speicher voll)
+  const kaputt = new Set(); // diese Aufnahmen antworten mit 404
+  const gesperrt = new Map(); // URL → Status, mit dem diese Aufnahme immer antwortet (etwa ein Filter: 403)
+  const haengt = new Set(); // diese Abrufe hängen: keine Antwort, kein Fehler
+  const stockt = new Set(); // bei diesen kommt die Antwort, aber ihr Inhalt bleibt stecken
+  const taub = new Set(); // wie stockt, und auch ein Abbruch beendet das Speichern nicht
+  const bricht = new Set(); // bei diesen reisst die Verbindung mitten im Inhalt ab: put scheitert, ohne Abbruch
+  const wackelt = new Set(); // diese Abrufe scheitern sofort, wie ohne Netz
+  const zaehler = { keys: 0, match: 0, put: 0, open: 0, abgebrochen: 0 };
+  const abrufe = [];
+  const listenModus = []; // die cache-Angabe jedes Abrufs der Liste
+  const speicher = new Map(); // URL → gespeicherter Text (die Marke und die Liste haben einen)
+  const fremdeSpeicher = new Set(); // Namen anderer Speicher als CACHE, die geöffnet wurden
+  const auf = {};
+  // Die Uhr: Termine kommen der Reihe nach dran, sobald sonst nichts mehr geschieht
+  let termine = [];
+  let terminNr = 0;
+  const planen = (ms, fn) => { const nr = ++terminNr; termine.push({ wann: jetzt + Math.max(0, ms || 0), nr, fn }); return nr; };
+  const streichen = nr => { termine = termine.filter(t => t.nr !== nr); };
+  const ruhig = () => new Promise(weiter => setImmediate(weiter));
+  // Lässt die Uhr laufen, bis fertig() stimmt; false, wenn nichts mehr geplant ist, also alles hängt
+  const laufen = async fertig => {
+    for (let i = 0; i < 1e6; i++) {
+      await ruhig();
+      await ruhig();
+      if (fertig()) return true;
+      if (!termine.length) return false;
+      termine.sort((a, b) => a.wann - b.wann || a.nr - b.nr);
+      const t = termine.shift();
+      jetzt = Math.max(jetzt, t.wann);
+      t.fn();
+    }
+    return false;
+  };
+  const wo = w => (typeof w === 'string' ? w : w.url);
+  // Wartet, bis der Abruf abgebrochen wird; ohne Signal für immer
+  const bisAbbruch = signal => {
+    const p = new Promise((_, nein) => {
+      if (signal) signal.addEventListener('abort', () => { zaehler.abgebrochen++; nein(new DOMException('abgebrochen', 'AbortError')); });
+    });
+    p.catch(() => {});
+    return p;
+  };
+  const cache = {
+    keys: async () => { zaehler.keys++; return [...speicher.keys()].map(url => ({ url })); },
+    put: async (w, antwort) => {
+      zaehler.put++;
+      if (listePutScheitert && wo(w) === LISTE) throw new DOMException('Speicher voll', 'QuotaExceededError');
+      if (antwort && antwort.koerper) await antwort.koerper; // put liest die Antwort
+      speicher.set(wo(w), antwort && antwort.inhalt);
+    },
+    match: async w => {
+      zaehler.match++;
+      const u = wo(w);
+      if (!speicher.has(u)) return undefined;
+      return { ok: true, json: async () => JSON.parse(speicher.get(u)), text: async () => String(speicher.get(u) ?? '') };
+    },
+  };
+  // Der Inhalt reisst nach 300 ms ab (TypeError wie im Browser), ohne dass jemand abbricht
+  const abgerissen = () => {
+    const p = new Promise((_, nein) => planen(300, () => nein(new TypeError('Verbindung weg'))));
+    p.catch(() => {});
+    return p;
+  };
+  class Response { constructor(inhalt) { this.inhalt = inhalt; } }
+  const ctx = vm.createContext({ URL, TextEncoder, TextDecoder, console, Response, AbortController, DOMException });
+  const global = vm.runInContext('this', ctx);
+  Object.assign(global, {
+    self: global,
+    registration: { scope: SCOPE },
+    location: { origin: 'https://y7.ai' },
+    addEventListener: (typ, fn) => { (auf[typ] = auf[typ] || []).push(fn); },
+    importScripts: (...dateien) => { for (const d of dateien) vm.runInContext(readFileSync(join(DIR, d), 'utf8'), ctx, { filename: d }); },
+    // Nur CACHE ist der Speicher, den der fetch-Handler liest; ein anderer bleibt leer und wird gemeldet
+    caches: {
+      open: async name => {
+        zaehler.open++;
+        if (name === vm.runInContext('CACHE', ctx)) return cache;
+        fremdeSpeicher.add(name);
+        return { keys: async () => [], match: async () => undefined, put: async () => {} };
+      },
+      match: (w, o) => cache.match(w, o),
+    },
+    fetch: (w, init = {}) => {
+      const url = wo(w);
+      abrufe.push(url);
+      const signal = init.signal;
+      // Ist das Signal schon abgebrochen, scheitert fetch sofort (Fetch-Standard)
+      if (signal && signal.aborted) return Promise.reject(new DOMException('abgebrochen', 'AbortError'));
+      if (url === LISTE) listenModus.push(init.cache);
+      if (netzWeg) return Promise.reject(new TypeError('kein Netz'));
+      if (url === LISTE) {
+        if (listeHaengt) return bisAbbruch(signal);
+        const gesendet = listeJetzt;
+        return Promise.resolve({ ok: true, json: () => (listeStockt ? bisAbbruch(signal) : Promise.resolve(gesendet)) });
+      }
+      if (wackelt.has(url)) return Promise.reject(new TypeError('Netz wackelt'));
+      if (haengt.has(url)) return bisAbbruch(signal);
+      return new Promise((ja, nein) => {
+        let da = false;
+        const nr = planen(dauer, () => {
+          da = true;
+          if (kaputt.has(url)) ja({ ok: false, status: 404 });
+          else if (gesperrt.has(url)) ja({ ok: false, status: gesperrt.get(url) });
+          else if (stoerung) ja({ ok: false, status: stoerung });
+          else ja({ ok: true, koerper: stockt.has(url) ? bisAbbruch(signal) : taub.has(url) ? new Promise(() => {}) : bricht.has(url) ? abgerissen() : null });
+        });
+        if (signal) signal.addEventListener('abort', () => { if (da) return; streichen(nr); zaehler.abgebrochen++; nein(new DOMException('abgebrochen', 'AbortError')); });
+      });
+    },
+    setTimeout: (fn, ms) => planen(ms, fn),
+    clearTimeout: nr => streichen(nr),
+    jetztFuerPruefung: () => jetzt + uhrVersatz,
+  });
+  vm.runInContext('Date.now = () => jetztFuerPruefung();', ctx);
+  vm.runInContext(readFileSync(join(DIR, 'sw.js'), 'utf8'), ctx, { filename: 'sw.js' });
+  const AUDIO = vm.runInContext('AUDIO', ctx);
+  const [SCHUB, FRIST, NACHSEHEN] = ['SCHUB', 'FRIST', 'NACHSEHEN'].map(n => vm.runInContext('typeof ' + n + " === 'number' ? " + n + ' : NaN', ctx));
+  if (!(SCHUB > 0 && SCHUB <= 30000)) melde('SCHUB ist ' + SCHUB + ' ms, nicht höchstens eine halbe Minute');
+  // Unter SCHUB, sonst holt ein Schub nach einem hängenden Abruf nichts mehr. Und nicht zu knapp: Die grösste
+  // Aufnahme (gut 200 KB) kommt in 10 s schon bei rund 20 KB/s an.
+  if (!(FRIST >= 10000 && FRIST <= SCHUB - 2000)) melde('FRIST ist ' + FRIST + ' ms, nicht 10 s bis SCHUB − 2 s');
+  if (!(NACHSEHEN >= 60000 && NACHSEHEN <= 3600000)) melde('NACHSEHEN ist ' + NACHSEHEN + ' ms, nicht eine Minute bis eine Stunde');
+  // Der Service Worker kennt auch die Zahlwörter des Zählens (indo-zahlen.js ist geladen)
+  if (!AUDIO.includes('audio/' + vm.runInContext("clipDatei({ s: ZAHLEN_INDO.wort(777), v: 'i' })", ctx) + '.mp3')) melde('sw.js lädt die Zahlwörter nicht vor');
+  const ort = f => new URL(f, SCOPE).href;
+  const gibt = new Set(liste);
+  const holbar = AUDIO.filter(f => gibt.has(f.slice(6, -4))).map(ort);
+  const ton = u => u.endsWith('.mp3');
+  const marken = () => [...speicher.keys()].filter(u => !ton(u) && u !== LISTE);
+  // Wie ein neu gestarteter Service Worker: Er weiss noch nichts
+  const neuGestartet = () => vm.runInContext('reihe = null; pruefwert = null; luecke = false; fertig = 0;', ctx);
+  const nurListe = (gespeichert = liste) => { speicher.clear(); speicher.set(LISTE, JSON.stringify(gespeichert)); };
+  const allesDa = () => { nurListe(); for (const u of holbar) speicher.set(u); };
+  // Bitten schicken (mehrere auf einmal, an jeden Empfänger), wie die App es tut, und die Uhr laufen lassen, bis
+  // der Schub fertig ist. Hängt er, kann keine Bitte mehr etwas tun: Dann bricht die Prüfung hier ab.
+  let laengster = 0;
+  const bitte = async (namen = ['schub']) => {
+    const vorher = abrufe.length;
+    const beginn = jetzt;
+    let offen = 0;
+    for (const data of namen) for (const fn of auf.message || []) fn({ data, waitUntil: () => { offen++; } });
+    if (offen) melde('das Vorladen hält mit waitUntil ein Ereignis offen');
+    if (!(await laufen(() => vm.runInContext('laedt', ctx) === null))) throw new Error('ein Schub hängt (laedt wird nie wieder frei, keine Bitte kann mehr etwas tun); zuletzt geholt: ' + abrufe.at(-1));
+    if (termine.length) melde('nach einem Schub sind noch ' + termine.length + ' Uhren gestellt (eine Frist, die nicht abgestellt wird?)');
+    termine = [];
+    laengster = Math.max(laengster, jetzt - beginn);
+    return abrufe.slice(vorher);
+  };
+  const stand = () => ({ ...zaehler });
+  // 0. Eine fremde Nachricht tut nichts
+  let neu = await bitte(['hallo']);
+  if (neu.length || zaehler.open) melde('eine fremde Nachricht löst Abrufe aus oder öffnet den Speicher');
+  // 1. Alles gespeichert, noch keine Marke: einmal die Liste, jede Aufnahme einzeln nachschlagen, nichts holen,
+  // die Marke setzen. Danach kostet eine Bitte nichts mehr, und nach einem Neustart genügen Liste und Marke.
+  allesDa();
+  neu = await bitte();
+  if (neu.length !== 1 || neu[0] !== LISTE) melde('alles gespeichert: ' + neu.length + ' Abrufe (' + neu.filter(ton).length + ' Aufnahmen) statt nur der Liste');
+  if (marken().length !== 1) melde('alles gespeichert, aber ' + marken().length + ' Marken statt einer');
+  let vorher = stand();
+  neu = [...await bitte(), ...await bitte(['vorladen'])];
+  if (neu.length || zaehler.open !== vorher.open) melde('alles da und festgestellt, trotzdem ' + neu.length + ' Abrufe und ' + (zaehler.open - vorher.open) + '-mal den Speicher geöffnet');
+  neuGestartet();
+  vorher = stand();
+  neu = await bitte();
+  if (neu.length !== 1 || zaehler.match - vorher.match !== 1 || zaehler.put !== vorher.put) melde('Neustart mit Marke: ' + neu.length + ' Abrufe, ' + (zaehler.match - vorher.match) + '-mal nachgeschlagen statt nur die Liste und die Marke');
+  vorher = stand();
+  neu = [...await bitte(), ...await bitte()];
+  if (neu.length || zaehler.open !== vorher.open) melde('Neustart mit Marke, danach trotzdem ' + neu.length + ' Abrufe und ' + (zaehler.open - vorher.open) + '-mal den Speicher geöffnet');
+  // 2. Nichts gespeichert, jede Aufnahme braucht 1 s: Nach SCHUB beginnt kein neuer Abruf mehr, und zwei Bitten
+  // auf einmal ('schub' und 'vorladen') geben einen Schub
+  nurListe();
+  neuGestartet();
+  const start = jetzt;
+  neu = await bitte(['schub', 'vorladen']);
+  const erster = neu.filter(ton);
+  const listen = neu.filter(u => u === LISTE).length;
+  if (listen !== 1) melde('zwei Bitten auf einmal: ' + listen + '-mal nach der Liste gefragt statt einmal');
+  if (jetzt - start > SCHUB + dauer) melde('ein Schub dauerte ' + (jetzt - start) + ' ms');
+  if (erster.length < SCHUB / dauer - 1) melde('ein Schub holte nur ' + erster.length + ' Aufnahmen');
+  // 3. Die nächsten Schübe machen weiter, wo der letzte aufgehört hat, in der Reihenfolge von AUDIO (das
+  // Wichtigste zuerst), ohne noch einmal nach der Liste zu fragen, bis alles da ist; dann setzt der letzte die
+  // Marke, und es bleibt still. Was die App inzwischen selbst gespeichert hat (beim ersten Hören), holt er nicht
+  // noch einmal. Gebeten wird abwechselnd mit 'vorladen' (eine App, die schon vor dem Update offen war) und 'schub'.
+  dauer = 50;
+  const gehoert = holbar.filter(u => !speicher.has(u)).slice(100, 103);
+  for (const u of gehoert) speicher.set(u);
+  const geholt = new Set(erster);
+  let schuebe = 1;
+  while (schuebe < 1000 && holbar.some(u => !speicher.has(u))) {
+    const n = await bitte([schuebe % 2 ? 'vorladen' : 'schub']);
+    const t = n.filter(ton);
+    if (n.length !== t.length) melde('ein weiterer Schub fragt wieder nach der Liste');
+    if (!t.length) { melde('ein Schub holte nichts, obwohl ' + holbar.filter(u => !speicher.has(u)).length + ' Aufnahmen fehlen'); break; }
+    for (const u of t) { if (geholt.has(u)) melde('zweimal geholt: ' + u); geholt.add(u); }
+    schuebe++;
+  }
+  const fehlt = holbar.filter(u => !speicher.has(u));
+  if (fehlt.length) melde(fehlt.length + ' Aufnahmen nach ' + schuebe + ' Schüben nicht gespeichert, zuerst ' + fehlt[0]);
+  if (gehoert.some(u => geholt.has(u))) melde('holt Aufnahmen, die die App schon gespeichert hat');
+  if ([...geholt].join() !== holbar.filter(u => !gehoert.includes(u)).join()) melde('die Schübe holen nicht in der Reihenfolge von AUDIO (das Wichtigste zuerst)');
+  if (marken().length !== 1) melde('alles geholt, aber ' + marken().length + ' Marken statt einer');
+  vorher = stand();
+  neu = [...await bitte(), ...await bitte()];
+  if (neu.length || zaehler.open !== vorher.open) melde('alles geholt, trotzdem noch ' + neu.length + ' Abrufe und ' + (zaehler.open - vorher.open) + '-mal den Speicher geöffnet');
+  // 4. Kein Netz (die Liste kommt aus dem Speicher): nach fünf Fehlschlägen in Folge Schluss bis zur nächsten Bitte,
+  // nach Pausen von 1, 2, 4 und 8 s. Die nächste Bitte versucht es wieder, und ist das Netz zurück, kommt alles,
+  // auch was vorher scheiterte (es kam ans Ende der Reihe).
+  nurListe();
+  neuGestartet();
+  netzWeg = true;
+  const ohneNetz = jetzt;
+  const versuche = (await bitte()).filter(ton).length;
+  if (versuche !== 5) melde('ohne Netz ' + versuche + ' Versuche statt 5');
+  if (jetzt - ohneNetz !== 15000) melde('ohne Netz nach ' + (jetzt - ohneNetz) / 1000 + ' s Schluss statt nach 15 s (Pausen 1, 2, 4, 8 s)');
+  const nochmal = (await bitte()).filter(ton).length;
+  if (nochmal !== 5) melde('ohne Netz, zweite Bitte: ' + nochmal + ' Versuche statt 5');
+  netzWeg = false;
+  for (let i = 0; i < 1000 && holbar.some(u => !speicher.has(u)); i++) await bitte();
+  const nachAusfall = holbar.filter(u => !speicher.has(u)).length;
+  if (nachAusfall) melde('nach dem Ausfall fehlen ' + nachAusfall + ' Aufnahmen: was scheiterte, kam nicht ans Ende der Reihe');
+  // 5. Eine Aufnahme ist noch nicht gesprochen (nicht in der Liste): Marke zu dieser Liste, dann still. Kommt sie
+  // dazu, während die App offen bleibt, sieht er nach NACHSEHEN wieder nach (Liste und Marke), und weil die Marke
+  // nicht mehr passt, schlägt er einmal nach und holt nur sie. Vorher bleibt es still.
+  const spaeter = holbar.at(-1);
+  allesDa();
+  speicher.delete(spaeter);
+  listeJetzt = liste.filter(id => ort('audio/' + id + '.mp3') !== spaeter);
+  neuGestartet();
+  neu = await bitte();
+  const still = [...await bitte(), ...await bitte()];
+  if (neu.length !== 1 || neu.some(ton) || still.length || marken().length !== 1) melde('noch nicht gesprochen: ' + neu.length + ' Abrufe, danach ' + still.length + ', ' + marken().length + ' Marken');
+  listeJetzt = liste;
+  jetzt += NACHSEHEN / 2;
+  neu = await bitte();
+  if (neu.length) melde('sieht schon nach ' + NACHSEHEN / 2000 + ' s wieder nach: ' + neu.length + ' Abrufe');
+  jetzt += NACHSEHEN / 2;
+  vorher = stand();
+  neu = await bitte();
+  if (neu.filter(u => u === LISTE).length !== 1 || neu.filter(ton).join() !== spaeter) melde('nach NACHSEHEN, mit einer neuen Aufnahme in der Liste: ' + neu.filter(u => u === LISTE).length + '-mal die Liste, ' + neu.filter(ton).length + ' Aufnahmen statt nur der neuen');
+  if (marken().length !== 1 || speicher.get(marken()[0]) !== vm.runInContext('pruefwert', ctx)) melde('nach dem Nachsehen keine passende Marke');
+  neu = [...await bitte(), ...await bitte()];
+  if (neu.length) melde('nach dem Nachsehen nicht wieder still: ' + neu.length + ' Abrufe');
+  // Nichts Neues: Nachsehen kostet die Liste und einen Blick auf die Marke
+  jetzt += NACHSEHEN;
+  vorher = stand();
+  neu = await bitte();
+  if (neu.length !== 1 || neu[0] !== LISTE || zaehler.match - vorher.match !== 1 || zaehler.put !== vorher.put) melde('Nachsehen ohne Neues: ' + neu.length + ' Abrufe, ' + (zaehler.match - vorher.match) + '-mal nachgeschlagen, ' + (zaehler.put - vorher.put) + '-mal gespeichert statt nur Liste und Marke');
+  // 6. Eine Aufnahme aus der Liste kommt nicht (404): keine Marke, der nächste Start versucht sie wieder, und
+  // ohne Neustart das Nachsehen; ist sie dann da, kommt die Marke
+  const fehlend = holbar[0];
+  allesDa();
+  speicher.delete(fehlend);
+  kaputt.add(fehlend);
+  neuGestartet();
+  neu = (await bitte()).filter(ton);
+  if (neu.join() !== fehlend || marken().length) melde('eine Aufnahme kam nicht: ' + neu.length + ' Abrufe, ' + marken().length + ' Marken (soll: einmal versucht, keine Marke)');
+  neuGestartet();
+  neu = (await bitte()).filter(ton);
+  if (neu.join() !== fehlend) melde('nach einem Neustart nicht wieder versucht: ' + neu.length + ' Abrufe');
+  kaputt.clear();
+  neu = await bitte();
+  if (neu.length) melde('nach einer Lücke vor NACHSEHEN schon wieder ' + neu.length + ' Abrufe');
+  jetzt += NACHSEHEN;
+  neu = (await bitte()).filter(ton);
+  if (neu.join() !== fehlend || marken().length !== 1) melde('nach einer Lücke und NACHSEHEN: ' + neu.length + ' Aufnahmen geholt, ' + marken().length + ' Marken (soll: sie, dann die Marke)');
+  // 7. Ein Abruf hängt (keine Antwort, kein Fehler): Nach FRIST bricht er ihn ab, die Aufnahme kommt ans Ende der
+  // Reihe, und es geht weiter. Keine Marke, solange sie fehlt; kommt sie, dann die Marke.
+  nurListe();
+  neuGestartet();
+  dauer = 50;
+  laengster = 0;
+  const klemmt = holbar[0];
+  haengt.add(klemmt);
+  let abgebrochen = zaehler.abgebrochen;
+  neu = (await bitte()).filter(ton);
+  if (neu[0] !== klemmt || neu.length < 2) melde('ein hängender Abruf hält den Schub auf: ' + neu.length + ' Abrufe');
+  if (holbar.filter(u => speicher.has(u)).length < 2) melde('nach dem hängenden Abruf speichert der Schub nichts mehr (nur Versuche)');
+  if (zaehler.abgebrochen !== abgebrochen + 1) melde('der hängende Abruf wurde ' + (zaehler.abgebrochen - abgebrochen) + '-mal statt einmal abgebrochen (die Verbindung bliebe besetzt)');
+  for (let i = 0; i < 1000 && holbar.some(u => u !== klemmt && !speicher.has(u)); i++) await bitte();
+  const ohneKlemmt = holbar.filter(u => u !== klemmt && !speicher.has(u)).length;
+  if (ohneKlemmt) melde('neben dem hängenden Abruf fehlen ' + ohneKlemmt + ' Aufnahmen');
+  await bitte();
+  if (marken().length) melde('Marke gesetzt, obwohl eine Aufnahme hängt');
+  haengt.clear();
+  for (let i = 0; i < 5 && !marken().length; i++) await bitte();
+  if (!speicher.has(klemmt) || marken().length !== 1) melde('hängt sie nicht mehr: ' + (speicher.has(klemmt) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
+  if (laengster > SCHUB + FRIST + 8000) melde('mit einem hängenden Abruf dauerte ein Schub ' + laengster / 1000 + ' s, mehr als SCHUB, FRIST und eine Pause');
+  // 8. Die Antwort kommt, aber ihr Inhalt bleibt stecken: Auch das Speichern bricht nach FRIST ab
+  const stockend = holbar[5];
+  allesDa();
+  speicher.delete(stockend);
+  speicher.delete(holbar[6]);
+  stockt.add(stockend);
+  neuGestartet();
+  abgebrochen = zaehler.abgebrochen;
+  await bitte();
+  if (zaehler.abgebrochen === abgebrochen) melde('ein steckender Inhalt wurde nicht abgebrochen');
+  if (!speicher.has(holbar[6]) || speicher.has(stockend) || marken().length) melde('steckender Inhalt: die nächste Aufnahme ' + (speicher.has(holbar[6]) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
+  stockt.clear();
+  for (let i = 0; i < 5 && !marken().length; i++) await bitte();
+  if (!speicher.has(stockend) || marken().length !== 1) melde('steckt der Inhalt nicht mehr: ' + (speicher.has(stockend) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
+  // Und beendet auch der Abbruch das Speichern nicht (ein Browser, der es trotzdem offen hielte), gibt er nach FRIST
+  // trotzdem auf und macht weiter
+  const ohneEnde = holbar[7];
+  allesDa();
+  speicher.delete(ohneEnde);
+  speicher.delete(holbar[8]);
+  taub.add(ohneEnde);
+  neuGestartet();
+  await bitte();
+  if (!speicher.has(holbar[8]) || speicher.has(ohneEnde) || marken().length) melde('Speichern ohne Ende: die nächste Aufnahme ' + (speicher.has(holbar[8]) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
+  taub.clear();
+  for (let i = 0; i < 5 && !marken().length; i++) await bitte();
+  if (!speicher.has(ohneEnde) || marken().length !== 1) melde('endet das Speichern wieder: ' + (speicher.has(ohneEnde) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
+  // 9. Die Liste hängt: Nach FRIST nimmt er die gespeicherte und holt im selben Schub schon Aufnahmen
+  nurListe();
+  neuGestartet();
+  listeHaengt = true;
+  abgebrochen = zaehler.abgebrochen;
+  neu = await bitte();
+  listeHaengt = false;
+  if (zaehler.abgebrochen !== abgebrochen + 1) melde('die hängende Liste wurde nicht abgebrochen');
+  if (!neu.some(ton)) melde('hängt die Liste, holt er nach FRIST nichts (die gespeicherte Liste reicht)');
+  if (!holbar.some(u => speicher.has(u))) melde('hängt die Liste, speichert er im selben Schub nichts');
+  // Und kommt die Antwort, aber ihr Inhalt bleibt stecken, gilt die Frist auch für ihn
+  nurListe();
+  neuGestartet();
+  listeStockt = true;
+  abgebrochen = zaehler.abgebrochen;
+  await bitte();
+  listeStockt = false;
+  if (zaehler.abgebrochen !== abgebrochen + 1 || !holbar.some(u => speicher.has(u))) melde('steckt der Inhalt der Liste: ' + (zaehler.abgebrochen - abgebrochen) + '-mal abgebrochen, ' + holbar.filter(u => speicher.has(u)).length + ' Aufnahmen gespeichert (soll: einmal, dann aus der gespeicherten Liste)');
+  const haengtHoechstens = laengster;
+  // 10. Die Verbindung reisst mitten im Inhalt ab (put scheitert, ohne Abbruch): ein Fehlschlag wie ohne Netz.
+  // Die Aufnahme kommt ans Ende der Reihe, und keine Marke, bis sie da ist.
+  const weg = holbar[9];
+  allesDa();
+  speicher.delete(weg);
+  bricht.add(weg);
+  neuGestartet();
+  await bitte();
+  if (speicher.has(weg) || marken().length) melde('abgerissener Inhalt: ' + (speicher.has(weg) ? 'gespeichert' : 'nicht gespeichert') + ', ' + marken().length + ' Marken (soll: keine, solange sie fehlt)');
+  bricht.clear();
+  for (let i = 0; i < 5 && !marken().length; i++) await bitte();
+  if (!speicher.has(weg) || marken().length !== 1) melde('reisst der Inhalt nicht mehr ab: ' + (speicher.has(weg) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
+  // 11. Fehlschläge zwischen gelungenen Abrufen (wackliges WLAN) beenden den Schub nicht: Erst fünf in Folge
+  // heissen «kein Netz»
+  nurListe();
+  neuGestartet();
+  dauer = 50;
+  for (let i = 0; i < 10; i += 2) wackelt.add(holbar[i]);
+  neu = (await bitte()).filter(ton);
+  wackelt.clear();
+  if (neu.length < 50) melde('fünf Fehlschläge, nicht in Folge, beenden den Schub schon nach ' + neu.length + ' Abrufen');
+  // 12. Gleich viele Aufnahmen, aber eine andere (ein Text wurde geändert; sein Dateiname ist ein Prüfwert über
+  // ihn): Die Marke passt nicht mehr, und beim Nachsehen holt er genau die neue
+  const getauscht = holbar[1];
+  const neuer = holbar.at(-1);
+  allesDa();
+  speicher.delete(neuer);
+  listeJetzt = liste.filter(id => ort('audio/' + id + '.mp3') !== neuer);
+  neuGestartet();
+  await bitte();
+  listeJetzt = liste.filter(id => ort('audio/' + id + '.mp3') !== getauscht);
+  jetzt += NACHSEHEN;
+  neu = (await bitte()).filter(ton);
+  listeJetzt = liste;
+  if (neu.join() !== neuer || marken().length !== 1) melde('eine Aufnahme gegen eine andere getauscht (gleich viele): ' + neu.length + ' Aufnahmen geholt statt der neuen, ' + marken().length + ' Marken');
+  // 13. Die gespeicherte Liste ist älter als die vom Server (die App hat sie vor einem Update geladen). Nach einem
+  // Durchgang mit der frischen speichert er auch sie: Fällt ein späteres Nachsehen auf die gespeicherte zurück
+  // (kein Netz), passt die Marke, und er schlägt nicht wieder alle nach.
+  allesDa();
+  nurListe(liste.filter(id => ort('audio/' + id + '.mp3') !== neuer));
+  for (const u of holbar) speicher.set(u);
+  neuGestartet();
+  await bitte();
+  let gespeicherteListe = null;
+  try {
+    gespeicherteListe = JSON.parse(speicher.get(LISTE));
+  } catch (e) {
+    gespeicherteListe = null;
+  }
+  if (JSON.stringify(gespeicherteListe) !== JSON.stringify(liste)) melde('nach dem Durchgang mit der frischen Liste ist gespeichert: ' + (Array.isArray(gespeicherteListe) ? gespeicherteListe.length + ' Einträge statt ' + liste.length : 'nichts Lesbares'));
+  if (marken().length !== 1) melde('ältere Liste gespeichert: nach dem Durchgang ' + marken().length + ' Marken statt einer');
+  netzWeg = true;
+  jetzt += NACHSEHEN;
+  vorher = stand();
+  await bitte();
+  netzWeg = false;
+  if (zaehler.match - vorher.match !== 2 || zaehler.put !== vorher.put) melde('Nachsehen ohne Netz nach einem Update der Liste: ' + (zaehler.match - vorher.match) + '-mal nachgeschlagen, ' + (zaehler.put - vorher.put) + '-mal gespeichert statt nur die gespeicherte Liste und die Marke');
+  // Lässt sich die Liste nicht speichern (Speicher voll), lädt er trotzdem vor
+  nurListe();
+  neuGestartet();
+  listePutScheitert = true;
+  neu = (await bitte()).filter(ton);
+  listePutScheitert = false;
+  if (!neu.length || !holbar.some(u => speicher.has(u))) melde('lässt sich die Liste nicht speichern, lädt er nichts vor');
+  // 14. Ein 404 beendet den Schub nicht und kostet keine Pause, auch mehrere hintereinander nicht (die nächste
+  // Aufnahme kann es geben). Jede andere Antwort ohne Aufnahme (503 bei einer Störung, 429, wenn der Server bremst,
+  // 502 …) zählt als Fehlschlag wie ohne Netz: Pausen von 1, 2, 4 und 8 s, nach fünf in Folge Schluss, statt nach
+  // allen zu fragen, die fehlen. Diese Aufnahmen fehlen dann bis NACHSEHEN, der Rest kommt mit den nächsten Bitten.
+  nurListe();
+  neuGestartet();
+  dauer = 50;
+  for (let i = 0; i < 6; i++) kaputt.add(holbar[i]);
+  neu = (await bitte()).filter(ton);
+  kaputt.clear();
+  if (neu.slice(0, 6).join() !== holbar.slice(0, 6).join() || neu.length < 400) melde('sechs 404 hintereinander bremsen den Schub: ' + neu.length + ' Abrufe');
+  const gestoert = holbar.slice(0, 6);
+  for (const status of [503, 429, 502]) {
+    stoerung = status;
+    const vorStoerung = jetzt;
+    neu = (await bitte()).filter(ton);
+    stoerung = 0;
+    if (neu.length !== 5 || jetzt - vorStoerung < 15000) melde('bei einer Störung (' + status + ') ' + neu.length + ' Abrufe in ' + (jetzt - vorStoerung) / 1000 + ' s statt fünf mit Pausen (1, 2, 4, 8 s)');
+    gestoert.push(...neu);
+  }
+  gestoert.sort();
+  for (let i = 0; i < 1000 && vm.runInContext('reihe.length', ctx); i++) await bitte();
+  const luecken = holbar.filter(u => !speicher.has(u)).sort();
+  if (luecken.join() !== gestoert.join() || marken().length) melde('nach der Störung fehlen ' + luecken.length + ' Aufnahmen statt der ' + gestoert.length + ' gestörten, ' + marken().length + ' Marken');
+  neu = await bitte();
+  if (neu.length) melde('nach der Störung vor NACHSEHEN schon wieder ' + neu.length + ' Abrufe');
+  jetzt += NACHSEHEN;
+  neu = (await bitte()).filter(ton).sort();
+  if (neu.join() !== gestoert.join() || marken().length !== 1) melde('nach der Störung und NACHSEHEN: ' + neu.length + ' Aufnahmen geholt statt der ' + gestoert.length + ' gestörten, ' + marken().length + ' Marken');
+  // Eine einzelne Aufnahme antwortet immer so (etwa ein Filter, der sie sperrt): Sie hält die anderen nicht auf, auch
+  // nicht, wenn jede Bitte einen frisch gestarteten Service Worker trifft (Chrome beendet ihn nach einer halben Minute
+  // ohne Ereignis, dann beginnt jede Bitte vorn). Lebt er weiter (Safari), wird die Reihe leer, ohne Marke, und er
+  // versucht sie erst beim Nachsehen wieder.
+  const gesperrte = holbar[10];
+  gesperrt.set(gesperrte, 403);
+  nurListe();
+  let gesperrtBitten = 0;
+  for (; gesperrtBitten < 100 && holbar.some(u => u !== gesperrte && !speicher.has(u)); gesperrtBitten++) {
+    neuGestartet();
+    await bitte();
+  }
+  const aufgehalten = holbar.filter(u => u !== gesperrte && !speicher.has(u)).length;
+  if (aufgehalten) melde('eine gesperrte Aufnahme (403) hält bei frisch gestarteten Service Workern ' + aufgehalten + ' andere auf, nach ' + gesperrtBitten + ' Bitten');
+  neuGestartet();
+  const reiheOffen = () => vm.runInContext('reihe === null || reihe.length > 0', ctx);
+  for (let i = 0; i < 5 && reiheOffen(); i++) await bitte();
+  if (reiheOffen() || marken().length) melde('eine gesperrte Aufnahme: ' + (reiheOffen() ? 'die Reihe wird nicht leer' : 'eine Marke trotz Lücke'));
+  gesperrt.clear();
+  // Trifft die Störung die letzten fünf Aufnahmen der Reihe, ist die Reihe danach leer: Auch dann still bis NACHSEHEN
+  const letzteFuenf = holbar.slice(-5);
+  allesDa();
+  for (const u of letzteFuenf) speicher.delete(u);
+  neuGestartet();
+  stoerung = 503;
+  neu = (await bitte()).filter(ton);
+  const danach = [...await bitte(), ...await bitte()];
+  stoerung = 0;
+  if (neu.join() !== letzteFuenf.join() || danach.length) melde('Störung bei den letzten fünf Aufnahmen: ' + neu.length + ' Abrufe, danach ' + danach.length + ' (soll: still bis NACHSEHEN)');
+  jetzt += NACHSEHEN;
+  neu = (await bitte()).filter(ton);
+  if (neu.join() !== letzteFuenf.join() || marken().length !== 1) melde('nach einer Störung bei den letzten fünf Aufnahmen und NACHSEHEN: ' + neu.length + ' Aufnahmen, ' + marken().length + ' Marken');
+  // 15. Was das Vorladen gespeichert hat (eben die letzte), liefert der fetch-Handler ohne Netz aus dem Speicher
+  const letzte = letzteFuenf.at(-1);
+  netzWeg = true;
+  let geliefert = null;
+  for (const fn of auf.fetch || []) fn({ request: { url: letzte, method: 'GET' }, respondWith: p => { geliefert = p; }, waitUntil: () => {} });
+  geliefert = await geliefert;
+  netzWeg = false;
+  if (!geliefert || !geliefert.ok) melde('eine vorgeladene Aufnahme kommt ohne Netz nicht aus dem Speicher');
+  if (fremdeSpeicher.size) melde('öffnet ' + [...fremdeSpeicher].join(', ') + ' statt nur CACHE, den der fetch-Handler liest');
+  // 16. Die Uhr des Geräts wird zurückgestellt, während die App offen ist. Mitten in einem Schub: Er endet, statt zu
+  // laufen, bis alles da ist. Nachdem alles da war: Er sieht gleich nach, statt zu warten, bis die Uhr wieder so
+  // weit ist, und danach wieder alle NACHSEHEN.
+  nurListe();
+  neuGestartet();
+  dauer = 1000;
+  const vorUhr = jetzt;
+  planen(5000, () => { uhrVersatz -= 3600000; });
+  await bitte();
+  if (jetzt - vorUhr > 5000 + 2 * dauer) melde('Uhr mitten im Schub zurückgestellt: der Schub lief ' + (jetzt - vorUhr) / 1000 + ' s');
+  allesDa();
+  neuGestartet();
+  await bitte();
+  uhrVersatz -= 86400000;
+  neu = await bitte();
+  if (neu.join() !== LISTE) melde('Uhr einen Tag zurückgestellt, nachdem alles da war: ' + neu.length + ' Abrufe statt gleich nach der Liste zu sehen');
+  neu = await bitte();
+  if (neu.length) melde('Uhr zurückgestellt: danach nicht wieder still (' + neu.length + ' Abrufe)');
+  jetzt += NACHSEHEN;
+  neu = await bitte();
+  if (neu.join() !== LISTE) melde('Uhr zurückgestellt: nach NACHSEHEN ' + neu.length + ' Abrufe statt der Liste');
+  // Die Liste kommt immer frisch vom Server: Der Browser hielte sie zehn Minuten lang für frisch
+  const modi = [...new Set(listenModus.map(String))];
+  if (modi.join() !== 'no-cache') melde('die Liste kommt nicht immer vom Server (cache: ' + modi.join(', ') + ' statt no-cache)');
+  // Nie den ganzen Speicher gelesen
+  if (zaehler.keys) melde('liest ' + zaehler.keys + '-mal den ganzen Speicher (keys()); solange wartet in Safari jede gespeicherte Aufnahme der App');
+  // Die App bittet dazu jede Dreiviertelminute, solange sie vorn ist, und immer mit 'schub': Ältere Service
+  // Worker halten auf 'vorladen' ein Ereignis offen, und dann übernimmt ein neuer erst, wenn alles geladen ist
+  const app = readFileSync(join(DIR, 'app.js'), 'utf8');
+  if (!/^\s*setInterval\(\(\) => \{ if \(!document\.hidden\) nachladen\(\); \}, 45000\);/m.test(app)) melde('app.js bittet nicht jede Dreiviertelminute um den nächsten Schub');
+  const bitten = [...app.matchAll(/^[^/\n]*\.postMessage\('([^']*)'\)/gm)].map(m => m[1]);
+  if (bitten.length < 2 || bitten.some(b => b !== 'schub')) melde('app.js bittet mit ' + (bitten.join(', ') || 'nichts') + ' statt zweimal mit «schub»');
+  return holbar.length + ' Aufnahmen in ' + schuebe + ' Schüben, ' + erster.length + ' im ersten bei 1 s je Abruf; ein hängender Abruf kostet höchstens ' + haengtHoechstens / 1000 + ' s';
+});
+
 /* ---------- Lauf ---------- */
 
 let fehler = 0;
@@ -4380,7 +4906,7 @@ for (const p of pruefungen.sort((a, b) => a.nr - b.nr)) {
   const liste = [];
   let hinweis = '';
   try {
-    hinweis = p.lauf(text => liste.push(text)) || '';
+    hinweis = (await p.lauf(text => liste.push(text))) || '';
   } catch (err) {
     liste.push('bricht ab: ' + ((err && err.stack) || err));
   }

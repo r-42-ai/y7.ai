@@ -2949,15 +2949,20 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localho
   // beim nächsten Kaltstart in den Speicher, und die App auf dem iPad wird oft tagelang
   // nur fortgesetzt. Ebenso, wenn das Netz zurück ist oder die App wieder vorn ist: ein
   // Ausfall hat das Vorladen vielleicht beendet. Doppelte Bitten fängt sw.js ab (laedt),
-  // und was schon im Speicher liegt, holt es nicht noch einmal.
-  const nachladen = () => { const c = navigator.serviceWorker.controller; if (c) c.postMessage('vorladen'); };
+  // und was schon im Speicher liegt, holt es nicht noch einmal. Die Bitte heisst 'schub',
+  // nicht mehr 'vorladen': Ältere Service Worker kennen sie nicht und halten so beim Update
+  // kein Ereignis offen, das den neuen warten liesse (siehe sw.js).
+  const nachladen = () => { const c = navigator.serviceWorker.controller; if (c) c.postMessage('schub'); };
   navigator.serviceWorker.addEventListener('controllerchange', nachladen);
   window.addEventListener('online', nachladen);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) nachladen(); });
+  // Der Service Worker holt in Schüben von rund 25 s (siehe sw.js), darum dazu jede
+  // Dreiviertelminute eine Bitte, solange die App vorn ist. Ist alles da, kostet sie nichts.
+  setInterval(() => { if (!document.hidden) nachladen(); }, 45000);
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js')
       .then(() => navigator.serviceWorker.ready)
-      .then(r => r.active && r.active.postMessage('vorladen'))
+      .then(r => r.active && r.active.postMessage('schub'))
       .catch(() => {});
   });
 }
