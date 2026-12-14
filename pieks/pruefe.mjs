@@ -22,7 +22,7 @@
  * Lauf genau dasselbe.
  */
 import { createRequire } from 'node:module';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -4375,37 +4375,49 @@ indoPruefung(21, 'Zählen mit Percik: Zahlwörter, Pelajaran 2, Aufnahmen, Plane
 /* ---------- 22 · Service Worker: Vorladen in Schüben ---------- */
 
 // sw.js in einer nachgebauten Umgebung: Speicher, Netz und Uhr sind Attrappen. Die Uhr springt zum nächsten
-// Termin (ein Abruf ist fertig, eine Pause oder eine Frist um), sobald sonst nichts mehr geschieht. Geprüft wird,
-// was Safari nicht mag: Das Vorladen hält kein Ereignis offen (bei Capy hingen Aufnahmen, solange der Service
-// Worker minutenlang eines offen hielt), beginnt nach SCHUB keinen neuen Abruf mehr und macht bei der nächsten
-// Bitte dort weiter. Den ganzen Speicher liest es nie (keys()): Solange Safari das tut, wartet jede gespeicherte
-// Aufnahme der App, im Simulator 7 bis 21 s. Es schlägt einzeln nach, und ist alles da, genügen beim nächsten
-// Start und alle NACHSEHEN die Liste und ein Blick auf die Marke. Ein Abruf, der hängt, hält es nicht auf, eine
-// Störung beim Server (503, 429) bremst es, und was es speichert, liefert der fetch-Handler ohne Netz.
-pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes Ereignis, ohne keys(), mit Marke für «alles da», Frist für hängende Abrufe, Nachsehen alle zehn Minuten', async melde => {
+// Termin (eine Antwort oder ein Stück ihres Inhalts kommt, eine Pause oder eine Frist ist um), sobald sonst nichts
+// mehr geschieht. Geprüft wird, was Safari nicht mag: Das Vorladen hält kein Ereignis offen (bei Capy hingen
+// Aufnahmen, solange der Service Worker minutenlang eines offen hielt), beginnt nach SCHUB keinen neuen Abruf mehr
+// und macht bei der nächsten Bitte dort weiter. Den ganzen Speicher liest es nie (keys()): Solange Safari das tut,
+// wartet jede gespeicherte Aufnahme der App, im Simulator 7 bis 21 s. Es schlägt einzeln nach, und ist alles da,
+// genügen beim nächsten Start und alle NACHSEHEN die Liste und ein Blick auf die Marke. Ein Abruf, der hängt, hält
+// es nicht auf, eine langsame, aber stetige Verbindung bringt auch die grösste Aufnahme, eine Störung beim Server
+// (503, 429) und ein voller Speicher bremsen es, und was es speichert, liefert der fetch-Handler ohne Netz.
+pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes Ereignis, ohne keys(), mit Marke für «alles da», Frist fürs Schweigen statt für den ganzen Abruf, Ruhe bei vollem Speicher, Nachsehen alle zehn Minuten', async melde => {
   const SCOPE = 'https://y7.ai/pieks/';
   const LISTE = SCOPE + 'audio/vorhanden.json';
   const liste = JSON.parse(readFileSync(join(DIR, 'audio', 'vorhanden.json'), 'utf8'));
   let listeJetzt = liste;
   let jetzt = Date.UTC(2026, 11, 13);
   let uhrVersatz = 0; // so weit geht die Uhr des Geräts anders als jetzt (zurückgestellt: negativ)
-  let dauer = 1000; // so lange dauert der Abruf einer Aufnahme
+  let dauer = 1000; // so lange dauert es, bis auf den Abruf einer Aufnahme die Antwort kommt
   let netzWeg = false;
   let listeHaengt = false;
   let listeStockt = false; // die Liste antwortet, aber ihr Inhalt bleibt stecken
   let stoerung = 0; // ausser 0: jede Aufnahme antwortet mit diesem Status (503, 429)
   let listePutScheitert = false; // die Liste lässt sich nicht speichern (Speicher voll)
+  // Der Speicher ist voll: put einer Aufnahme scheitert, nachdem es ihren Inhalt gelesen hat. Die kleine Marke passt
+  // noch, so fällt eine Marke trotz fehlender Aufnahmen auf.
+  let voll = false;
   const kaputt = new Set(); // diese Aufnahmen antworten mit 404
   const gesperrt = new Map(); // URL → Status, mit dem diese Aufnahme immer antwortet (etwa ein Filter: 403)
   const haengt = new Set(); // diese Abrufe hängen: keine Antwort, kein Fehler
   const stockt = new Set(); // bei diesen kommt die Antwort, aber ihr Inhalt bleibt stecken
-  const taub = new Set(); // wie stockt, und auch ein Abbruch beendet das Speichern nicht
-  const bricht = new Set(); // bei diesen reisst die Verbindung mitten im Inhalt ab: put scheitert, ohne Abbruch
+  const taub = new Set(); // wie stockt, und auch ein Abbruch beendet das Lesen nicht
+  const bricht = new Set(); // bei diesen reisst die Verbindung mitten im Inhalt ab: das Lesen scheitert, ohne Abbruch
+  const tropft = new Set(); // diese kommen langsam, aber stetig: TROPFEN Bytes je Sekunde
+  const versiegt = new Set(); // wie tropft, aber nach drei Stücken kommt nichts mehr
   const wackelt = new Set(); // diese Abrufe scheitern sofort, wie ohne Netz
+  const speichernKlemmt = new Set(); // bei diesen kommt das Speichern nie zu Ende (der Inhalt ist ganz da)
+  // 4 KB/s (32 kbit/s), etwa ein stark gedrosseltes Abo oder schwacher Empfang: So braucht die grösste Aufnahme weit
+  // länger als FRIST (Prüfung 8b achtet darauf). Bei 8 KB/s käme sie heute noch knapp darunter an.
+  const TROPFEN = 4096;
   const zaehler = { keys: 0, match: 0, put: 0, open: 0, abgebrochen: 0 };
   const abrufe = [];
   const listenModus = []; // die cache-Angabe jedes Abrufs der Liste
-  const speicher = new Map(); // URL → gespeicherter Text (die Marke und die Liste haben einen)
+  const speicher = new Map(); // URL → gespeicherter Text (die Marke, die Liste) oder bei einer Aufnahme ihre Grösse
+  const letztesStueck = new Map(); // URL → wann zuletzt ein Stück ihres Inhalts kam
+  const abbruchUm = new Map(); // URL → wann ihr Abruf zuletzt abgebrochen wurde, während er auf etwas wartete
   const fremdeSpeicher = new Set(); // Namen anderer Speicher als CACHE, die geöffnet wurden
   const auf = {};
   // Die Uhr: Termine kommen der Reihe nach dran, sobald sonst nichts mehr geschieht
@@ -4429,21 +4441,94 @@ pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes E
     return false;
   };
   const wo = w => (typeof w === 'string' ? w : w.url);
+  // Wie gross eine Aufnahme ist: so gross wie auf der Platte (gibt es sie dort nicht, 20 KB)
+  const groessen = new Map();
+  const bytes = u => {
+    if (!groessen.has(u)) {
+      let n = 20000;
+      try {
+        n = statSync(join(DIR, u.slice(SCOPE.length))).size;
+      } catch (e) {
+        n = 20000;
+      }
+      groessen.set(u, n);
+    }
+    return groessen.get(u);
+  };
   // Wartet, bis der Abruf abgebrochen wird; ohne Signal für immer
-  const bisAbbruch = signal => {
+  const bisAbbruch = (signal, url) => {
     const p = new Promise((_, nein) => {
-      if (signal) signal.addEventListener('abort', () => { zaehler.abgebrochen++; nein(new DOMException('abgebrochen', 'AbortError')); });
+      if (signal) signal.addEventListener('abort', () => { zaehler.abgebrochen++; abbruchUm.set(url, jetzt); nein(new DOMException('abgebrochen', 'AbortError')); });
     });
     p.catch(() => {});
     return p;
   };
+  // Der Inhalt reisst nach 300 ms ab (TypeError wie im Browser), ohne dass jemand abbricht
+  const abgerissen = () => {
+    const p = new Promise((_, nein) => planen(300, () => nein(new TypeError('Verbindung weg'))));
+    p.catch(() => {});
+    return p;
+  };
+  // Ein Stück des Inhalts kommt nach ms an; ein Abbruch vorher lässt das Lesen scheitern
+  const spaeterStueck = (ms, signal, url, stueck) => new Promise((ja, nein) => {
+    const weg = () => { streichen(nr); zaehler.abgebrochen++; abbruchUm.set(url, jetzt); nein(new DOMException('abgebrochen', 'AbortError')); };
+    const nr = planen(ms, () => { if (signal) signal.removeEventListener('abort', weg); ja(stueck()); });
+    if (signal) signal.addEventListener('abort', weg);
+  });
+  // Der Inhalt einer Antwort, wie ihn der Browser liefert: in Stücken über body.getReader(). daten ist der Inhalt
+  // selbst (die Liste, eine Fehlerseite); eine Aufnahme ist so gross wie auf der Platte und kommt sonst gleich, in
+  // Stücken zu 16 KB. tropft: TROPFEN Bytes je Sekunde; versiegt: so, aber nach drei Stücken nichts mehr; stockt:
+  // gar nichts bis zum Abbruch; taub: nichts, auch nach dem Abbruch nicht; bricht: die Verbindung reisst nach 300 ms
+  // ab. Wer den Inhalt liest (sw.js, put oder json()), belegt ihn: Ein zweites getReader() scheitert wie im Browser.
+  const NULLEN = new Uint8Array(16384);
+  const strom = (url, signal, daten = null) => {
+    const stetig = tropft.has(url) || versiegt.has(url);
+    const groesse = daten ? daten.length : bytes(url);
+    let gelesen = 0;
+    let stuecke = 0;
+    const stueck = () => {
+      const n = Math.min(stetig ? TROPFEN : NULLEN.length, groesse - gelesen);
+      const value = daten ? daten.subarray(gelesen, gelesen + n) : NULLEN.subarray(0, n);
+      gelesen += n;
+      stuecke++;
+      letztesStueck.set(url, jetzt);
+      return { done: false, value };
+    };
+    const read = () => {
+      if (signal && signal.aborted) return Promise.reject(new DOMException('abgebrochen', 'AbortError'));
+      if (gelesen >= groesse) return Promise.resolve({ done: true, value: undefined });
+      if (stockt.has(url) || (url === LISTE && listeStockt) || (versiegt.has(url) && stuecke >= 3)) return bisAbbruch(signal, url);
+      if (taub.has(url)) return new Promise(() => {});
+      if (bricht.has(url)) return abgerissen();
+      return stetig ? spaeterStueck(1000, signal, url, stueck) : Promise.resolve(stueck());
+    };
+    let belegt = false;
+    return { getReader: () => { if (belegt) throw new TypeError('der Inhalt wird schon gelesen'); belegt = true; return { read }; } };
+  };
+  // Liest einen Inhalt ganz, wie es put und json() im Browser tun: alle Stücke in einem Blob
+  const ganzLesen = async body => {
+    const leser = body.getReader();
+    const teile = [];
+    for (let s = await leser.read(); !s.done; s = await leser.read()) teile.push(s.value);
+    return new Blob(teile);
+  };
+  // Eine Antwort vom Netz: ihr Status und ihr Inhalt als Strom; json() liest ihn ganz
+  const vomNetz = (status, body) => ({ ok: status >= 200 && status < 300, status, body, json: async () => JSON.parse(await (await ganzLesen(body)).text()) });
+  const FEHLERSEITE = new TextEncoder().encode('<!DOCTYPE html><title>Seite fehlt</title>');
   const cache = {
     keys: async () => { zaehler.keys++; return [...speicher.keys()].map(url => ({ url })); },
+    // put liest den Inhalt ganz: eine Antwort vom Netz aus ihrem Strom (so tat es sw.js früher; hat ihn schon jemand
+    // gelesen, scheitert es wie im Browser), eine gebaute (new Response) bringt ihn mit. Gespeichert wird bei einer
+    // Aufnahme ihre Grösse, sonst der Text.
     put: async (w, antwort) => {
       zaehler.put++;
-      if (listePutScheitert && wo(w) === LISTE) throw new DOMException('Speicher voll', 'QuotaExceededError');
-      if (antwort && antwort.koerper) await antwort.koerper; // put liest die Antwort
-      speicher.set(wo(w), antwort && antwort.inhalt);
+      const u = wo(w);
+      let inhalt = antwort && antwort.inhalt;
+      if (antwort && antwort.body) inhalt = await ganzLesen(antwort.body);
+      if (inhalt instanceof Blob) inhalt = u.endsWith('.mp3') ? inhalt.size : await inhalt.text();
+      if ((voll && u.endsWith('.mp3')) || (listePutScheitert && u === LISTE)) throw new DOMException('Speicher voll', 'QuotaExceededError');
+      if (speichernKlemmt.has(u)) await new Promise(() => {});
+      speicher.set(u, inhalt);
     },
     match: async w => {
       zaehler.match++;
@@ -4452,14 +4537,18 @@ pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes E
       return { ok: true, json: async () => JSON.parse(speicher.get(u)), text: async () => String(speicher.get(u) ?? '') };
     },
   };
-  // Der Inhalt reisst nach 300 ms ab (TypeError wie im Browser), ohne dass jemand abbricht
-  const abgerissen = () => {
-    const p = new Promise((_, nein) => planen(300, () => nein(new TypeError('Verbindung weg'))));
-    p.catch(() => {});
-    return p;
-  };
-  class Response { constructor(inhalt) { this.inhalt = inhalt; } }
-  const ctx = vm.createContext({ URL, TextEncoder, TextDecoder, console, Response, AbortController, DOMException });
+  // new Response im Service Worker: inhalt ist ein Text (die Marke, die Liste zum Speichern) oder ein Blob (was abrufen
+  // ganz gelesen hat); als init geht wie im Browser auch eine andere Antwort, von ihr zählt hier der Status
+  class Response {
+    constructor(inhalt, init = {}) {
+      this.inhalt = inhalt;
+      this.status = init.status ?? 200;
+      this.ok = this.status >= 200 && this.status < 300;
+    }
+    async text() { return this.inhalt instanceof Blob ? this.inhalt.text() : String(this.inhalt ?? ''); }
+    async json() { return JSON.parse(await this.text()); }
+  }
+  const ctx = vm.createContext({ URL, TextEncoder, TextDecoder, console, Response, AbortController, DOMException, Blob });
   const global = vm.runInContext('this', ctx);
   Object.assign(global, {
     self: global,
@@ -4486,22 +4575,19 @@ pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes E
       if (url === LISTE) listenModus.push(init.cache);
       if (netzWeg) return Promise.reject(new TypeError('kein Netz'));
       if (url === LISTE) {
-        if (listeHaengt) return bisAbbruch(signal);
-        const gesendet = listeJetzt;
-        return Promise.resolve({ ok: true, json: () => (listeStockt ? bisAbbruch(signal) : Promise.resolve(gesendet)) });
+        if (listeHaengt) return bisAbbruch(signal, url);
+        return Promise.resolve(vomNetz(200, strom(url, signal, new TextEncoder().encode(JSON.stringify(listeJetzt)))));
       }
       if (wackelt.has(url)) return Promise.reject(new TypeError('Netz wackelt'));
-      if (haengt.has(url)) return bisAbbruch(signal);
+      if (haengt.has(url)) return bisAbbruch(signal, url);
       return new Promise((ja, nein) => {
         let da = false;
         const nr = planen(dauer, () => {
           da = true;
-          if (kaputt.has(url)) ja({ ok: false, status: 404 });
-          else if (gesperrt.has(url)) ja({ ok: false, status: gesperrt.get(url) });
-          else if (stoerung) ja({ ok: false, status: stoerung });
-          else ja({ ok: true, koerper: stockt.has(url) ? bisAbbruch(signal) : taub.has(url) ? new Promise(() => {}) : bricht.has(url) ? abgerissen() : null });
+          const status = kaputt.has(url) ? 404 : gesperrt.has(url) ? gesperrt.get(url) : stoerung || 200;
+          ja(vomNetz(status, status === 200 ? strom(url, signal) : strom(null, signal, FEHLERSEITE)));
         });
-        if (signal) signal.addEventListener('abort', () => { if (da) return; streichen(nr); zaehler.abgebrochen++; nein(new DOMException('abgebrochen', 'AbortError')); });
+        if (signal) signal.addEventListener('abort', () => { if (da) return; streichen(nr); zaehler.abgebrochen++; abbruchUm.set(url, jetzt); nein(new DOMException('abgebrochen', 'AbortError')); });
       });
     },
     setTimeout: (fn, ms) => planen(ms, fn),
@@ -4513,8 +4599,8 @@ pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes E
   const AUDIO = vm.runInContext('AUDIO', ctx);
   const [SCHUB, FRIST, NACHSEHEN] = ['SCHUB', 'FRIST', 'NACHSEHEN'].map(n => vm.runInContext('typeof ' + n + " === 'number' ? " + n + ' : NaN', ctx));
   if (!(SCHUB > 0 && SCHUB <= 30000)) melde('SCHUB ist ' + SCHUB + ' ms, nicht höchstens eine halbe Minute');
-  // Unter SCHUB, sonst holt ein Schub nach einem hängenden Abruf nichts mehr. Und nicht zu knapp: Die grösste
-  // Aufnahme (gut 200 KB) kommt in 10 s schon bei rund 20 KB/s an.
+  // Unter SCHUB, sonst holt ein Schub nach einem hängenden Abruf nichts mehr. Und nicht zu knapp: So lange darf die
+  // Verbindung schweigen (etwa beim Wechsel des WLANs), bevor er aufgibt.
   if (!(FRIST >= 10000 && FRIST <= SCHUB - 2000)) melde('FRIST ist ' + FRIST + ' ms, nicht 10 s bis SCHUB − 2 s');
   if (!(NACHSEHEN >= 60000 && NACHSEHEN <= 3600000)) melde('NACHSEHEN ist ' + NACHSEHEN + ' ms, nicht eine Minute bis eine Stunde');
   // Der Service Worker kennt auch die Zahlwörter des Zählens (indo-zahlen.js ist geladen)
@@ -4682,7 +4768,7 @@ pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes E
   for (let i = 0; i < 5 && !marken().length; i++) await bitte();
   if (!speicher.has(klemmt) || marken().length !== 1) melde('hängt sie nicht mehr: ' + (speicher.has(klemmt) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
   if (laengster > SCHUB + FRIST + 8000) melde('mit einem hängenden Abruf dauerte ein Schub ' + laengster / 1000 + ' s, mehr als SCHUB, FRIST und eine Pause');
-  // 8. Die Antwort kommt, aber ihr Inhalt bleibt stecken: Auch das Speichern bricht nach FRIST ab
+  // 8. Die Antwort kommt, aber ihr Inhalt bleibt stecken: Auch das Lesen bricht nach FRIST ab
   const stockend = holbar[5];
   allesDa();
   speicher.delete(stockend);
@@ -4696,7 +4782,7 @@ pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes E
   stockt.clear();
   for (let i = 0; i < 5 && !marken().length; i++) await bitte();
   if (!speicher.has(stockend) || marken().length !== 1) melde('steckt der Inhalt nicht mehr: ' + (speicher.has(stockend) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
-  // Und beendet auch der Abbruch das Speichern nicht (ein Browser, der es trotzdem offen hielte), gibt er nach FRIST
+  // Und beendet auch der Abbruch das Lesen nicht (ein Browser, der es trotzdem offen hielte), gibt er nach FRIST
   // trotzdem auf und macht weiter
   const ohneEnde = holbar[7];
   allesDa();
@@ -4705,10 +4791,57 @@ pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes E
   taub.add(ohneEnde);
   neuGestartet();
   await bitte();
-  if (!speicher.has(holbar[8]) || speicher.has(ohneEnde) || marken().length) melde('Speichern ohne Ende: die nächste Aufnahme ' + (speicher.has(holbar[8]) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
+  if (!speicher.has(holbar[8]) || speicher.has(ohneEnde) || marken().length) melde('Lesen ohne Ende: die nächste Aufnahme ' + (speicher.has(holbar[8]) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
   taub.clear();
   for (let i = 0; i < 5 && !marken().length; i++) await bitte();
-  if (!speicher.has(ohneEnde) || marken().length !== 1) melde('endet das Speichern wieder: ' + (speicher.has(ohneEnde) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
+  if (!speicher.has(ohneEnde) || marken().length !== 1) melde('endet das Lesen wieder: ' + (speicher.has(ohneEnde) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
+  // 8b. Eine langsame, aber stetige Verbindung (TROPFEN Bytes je Sekunde): Die grösste Aufnahme braucht weit länger
+  // als FRIST, sogar länger als ein Schub. Sie kommt trotzdem ganz in den Speicher, ohne Abbruch, denn die Frist gilt
+  // fürs Schweigen. Mit einer Frist für den ganzen Abruf käme sie nie an: Jede Bitte holte einen grossen Teil davon
+  // und würfe ihn weg. Dauert der Abruf länger als ein Schub, setzt erst die nächste Bitte die Marke.
+  const groesste = holbar.reduce((a, b) => (bytes(b) > bytes(a) ? b : a));
+  const zaehDauer = Math.ceil(bytes(groesste) / TROPFEN) * 1000;
+  if (zaehDauer < FRIST + 5000) melde('Prüfung: die grösste Aufnahme (' + bytes(groesste) + ' Bytes) kommt bei ' + TROPFEN + ' Bytes je Sekunde schon in ' + zaehDauer / 1000 + ' s, kaum später als FRIST; TROPFEN kleiner wählen');
+  allesDa();
+  speicher.delete(groesste);
+  tropft.add(groesste);
+  neuGestartet();
+  abgebrochen = zaehler.abgebrochen;
+  neu = (await bitte()).filter(ton);
+  if (!marken().length) neu.push(...(await bitte()).filter(ton));
+  tropft.clear();
+  if (neu.join() !== groesste || speicher.get(groesste) !== bytes(groesste) || zaehler.abgebrochen !== abgebrochen || marken().length !== 1) melde('langsame, stetige Verbindung (die grösste Aufnahme, ' + bytes(groesste) + ' Bytes, in ' + zaehDauer / 1000 + ' s): ' + neu.length + ' Abrufe, gespeichert ' + (speicher.get(groesste) ?? 'nichts') + ', ' + (zaehler.abgebrochen - abgebrochen) + '-mal abgebrochen, ' + marken().length + ' Marken (soll: ein Abruf, ganz gespeichert, kein Abbruch, eine Marke)');
+  // 8c. Kommt nach einigen Stücken nichts mehr, bricht er genau FRIST nach dem letzten ab, und die nächste Aufnahme
+  // kommt noch im selben Schub
+  const versiegend = holbar.find(u => bytes(u) > 4 * TROPFEN);
+  const nachVersiegend = holbar[holbar.indexOf(versiegend) + 1];
+  allesDa();
+  speicher.delete(versiegend);
+  speicher.delete(nachVersiegend);
+  versiegt.add(versiegend);
+  neuGestartet();
+  abgebrochen = zaehler.abgebrochen;
+  abbruchUm.delete(versiegend);
+  await bitte();
+  versiegt.clear();
+  const stille = abbruchUm.get(versiegend) - letztesStueck.get(versiegend);
+  if (zaehler.abgebrochen === abgebrochen || stille !== FRIST) melde('Inhalt versiegt nach drei Stücken: ' + (zaehler.abgebrochen - abgebrochen) + '-mal abgebrochen, zuletzt ' + stille / 1000 + ' s nach dem letzten Stück (soll: ' + FRIST / 1000 + ' s)');
+  if (speicher.has(versiegend) || !speicher.has(nachVersiegend) || marken().length) melde('Inhalt versiegt nach drei Stücken: ' + (speicher.has(versiegend) ? 'gespeichert' : 'nicht gespeichert') + ', die nächste Aufnahme ' + (speicher.has(nachVersiegend) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken (soll: nicht gespeichert, die nächste da, keine Marke)');
+  for (let i = 0; i < 5 && !marken().length; i++) await bitte();
+  if (!speicher.has(versiegend) || speicher.get(versiegend) !== bytes(versiegend) || marken().length !== 1) melde('versiegt der Inhalt nicht mehr: ' + (speicher.has(versiegend) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
+  // 8d. Klemmt das Speichern selbst (der Inhalt ist ganz da), gibt er FRIST danach auf, und die nächste Aufnahme
+  // kommt noch im selben Schub
+  const klemmend = holbar[14];
+  allesDa();
+  speicher.delete(klemmend);
+  speicher.delete(holbar[15]);
+  speichernKlemmt.add(klemmend);
+  neuGestartet();
+  await bitte();
+  speichernKlemmt.clear();
+  if (speicher.has(klemmend) || !speicher.has(holbar[15]) || marken().length) melde('Speichern klemmt: die nächste Aufnahme ' + (speicher.has(holbar[15]) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken (soll: sie da, keine Marke)');
+  for (let i = 0; i < 5 && !marken().length; i++) await bitte();
+  if (!speicher.has(klemmend) || marken().length !== 1) melde('klemmt das Speichern nicht mehr: ' + (speicher.has(klemmend) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
   // 9. Die Liste hängt: Nach FRIST nimmt er die gespeicherte und holt im selben Schub schon Aufnahmen
   nurListe();
   neuGestartet();
@@ -4728,7 +4861,7 @@ pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes E
   listeStockt = false;
   if (zaehler.abgebrochen !== abgebrochen + 1 || !holbar.some(u => speicher.has(u))) melde('steckt der Inhalt der Liste: ' + (zaehler.abgebrochen - abgebrochen) + '-mal abgebrochen, ' + holbar.filter(u => speicher.has(u)).length + ' Aufnahmen gespeichert (soll: einmal, dann aus der gespeicherten Liste)');
   const haengtHoechstens = laengster;
-  // 10. Die Verbindung reisst mitten im Inhalt ab (put scheitert, ohne Abbruch): ein Fehlschlag wie ohne Netz.
+  // 10. Die Verbindung reisst mitten im Inhalt ab (das Lesen scheitert, ohne Abbruch): ein Fehlschlag wie ohne Netz.
   // Die Aufnahme kommt ans Ende der Reihe, und keine Marke, bis sie da ist.
   const weg = holbar[9];
   allesDa();
@@ -4740,6 +4873,29 @@ pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes E
   bricht.clear();
   for (let i = 0; i < 5 && !marken().length; i++) await bitte();
   if (!speicher.has(weg) || marken().length !== 1) melde('reisst der Inhalt nicht mehr ab: ' + (speicher.has(weg) ? 'da' : 'nicht da') + ', ' + marken().length + ' Marken');
+  // 10b. Der Speicher ist voll (put scheitert, nachdem der Inhalt ganz da ist): Er hört nach dieser einen Aufnahme auf
+  // und holt bis zum nächsten Nachsehen nichts mehr, nicht einmal die Liste, statt bei jeder Bitte fünf Aufnahmen zu
+  // holen und wegzuwerfen. Ein frisch gestarteter Service Worker (Chrome beendet ihn zwischen zwei Bitten) versucht
+  // es je Bitte einmal. Ist wieder Platz, kommt nach NACHSEHEN alles und die Marke.
+  const ohnePlatz = holbar.slice(20, 30);
+  allesDa();
+  for (const u of ohnePlatz) speicher.delete(u);
+  voll = true;
+  neuGestartet();
+  neu = (await bitte()).filter(ton);
+  const vollDanach = [...await bitte(), ...await bitte()];
+  jetzt += NACHSEHEN / 2;
+  vollDanach.push(...await bitte());
+  const vollNeustart = [];
+  for (let i = 0; i < 2; i++) {
+    neuGestartet();
+    vollNeustart.push((await bitte()).filter(ton).length);
+  }
+  voll = false;
+  if (neu.join() !== ohnePlatz[0] || vollDanach.length || vollNeustart.join() !== '1,1' || marken().length) melde('Speicher voll: ' + neu.length + ' Aufnahmen geholt, danach bis NACHSEHEN ' + vollDanach.length + ' Abrufe, nach einem Neustart je Bitte ' + vollNeustart.join(' und ') + ', ' + marken().length + ' Marken (soll: eine, dann nichts, nach einem Neustart je Bitte eine, keine Marke)');
+  jetzt += NACHSEHEN;
+  for (let i = 0; i < 5 && !marken().length; i++) await bitte();
+  if (ohnePlatz.some(u => speicher.get(u) !== bytes(u)) || marken().length !== 1) melde('wieder Platz im Speicher: nach NACHSEHEN fehlen ' + ohnePlatz.filter(u => speicher.get(u) !== bytes(u)).length + ' Aufnahmen, ' + marken().length + ' Marken');
   // 11. Fehlschläge zwischen gelungenen Abrufen (wackliges WLAN) beenden den Schub nicht: Erst fünf in Folge
   // heissen «kein Netz»
   nurListe();
@@ -4894,7 +5050,7 @@ pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes E
   if (!/^\s*setInterval\(\(\) => \{ if \(!document\.hidden\) nachladen\(\); \}, 45000\);/m.test(app)) melde('app.js bittet nicht jede Dreiviertelminute um den nächsten Schub');
   const bitten = [...app.matchAll(/^[^/\n]*\.postMessage\('([^']*)'\)/gm)].map(m => m[1]);
   if (bitten.length < 2 || bitten.some(b => b !== 'schub')) melde('app.js bittet mit ' + (bitten.join(', ') || 'nichts') + ' statt zweimal mit «schub»');
-  return holbar.length + ' Aufnahmen in ' + schuebe + ' Schüben, ' + erster.length + ' im ersten bei 1 s je Abruf; ein hängender Abruf kostet höchstens ' + haengtHoechstens / 1000 + ' s';
+  return holbar.length + ' Aufnahmen in ' + schuebe + ' Schüben, ' + erster.length + ' im ersten bei 1 s je Abruf; ein hängender Abruf kostet höchstens ' + haengtHoechstens / 1000 + ' s; die grösste Aufnahme (' + Math.round(bytes(groesste) / 1000) + ' KB) kommt bei ' + TROPFEN / 1024 + ' KB/s in ' + zaehDauer / 1000 + ' s ganz an';
 });
 
 /* ---------- Lauf ---------- */

@@ -356,16 +356,19 @@ ein Kurs braucht:
   So wartet auf langsamem WLAN keine Hör-Aufgabe auf den Server.
 - Scheitert beim Vorladen ein Abruf, kommt diese Aufnahme ans Ende der Reihe, und nach
   einer kurzen Pause geht es weiter. Erst fünf Fehlschläge in Folge (rund 15 s)
-  gelten als «kein Netz», dann versucht es der nächste Schub wieder. Ein Abruf, der
-  hängt (die Verbindung schweigt, ohne abzubrechen), gilt nach 20 Sekunden als
-  gescheitert, wie in der App: Sonst wartete das Vorladen auf ihn, solange die App offen
-  ist. Fehlt eine Aufnahme auf dem Server (404), geht es gleich mit der nächsten weiter.
-  Jede andere Antwort ohne Aufnahme (503 bei einer Störung, 429, wenn GitHub bremst)
-  zählt als Fehlschlag, mit Pause: So fragt er bei einer Störung je Schub fünfmal, nicht
-  nach allen, die fehlen. Ans Ende der Reihe kommt so eine Aufnahme aber nicht, er
-  versucht sie beim nächsten Nachsehen wieder. So hält eine einzelne, die immer so
-  antwortet, die anderen nicht auf, auch nicht in Chrome, das den Service Worker zwischen
-  zwei Bitten beendet.
+  gelten als «kein Netz», dann versucht es der nächste Schub wieder. Ein Abruf gilt als
+  gescheitert, wenn 20 Sekunden lang nichts ankommt, weder die Antwort noch ein Stück
+  davon: So hält einer, der hängt, das Vorladen nicht auf, solange die App offen ist, und
+  über eine langsame, aber stetige Verbindung kommt auch die grösste Aufnahme an, Pieks'
+  Begrüssung (148 KB), die unter 59 kbit/s länger als 20 Sekunden braucht. Fehlt eine
+  Aufnahme auf dem Server (404), geht es gleich mit der nächsten weiter. Jede andere
+  Antwort ohne Aufnahme (503 bei einer Störung, 429, wenn GitHub bremst) zählt als
+  Fehlschlag, mit Pause: So fragt er bei einer Störung je Schub fünfmal, nicht nach allen,
+  die fehlen. Ans Ende der Reihe kommt so eine Aufnahme aber nicht, er versucht sie beim
+  nächsten Nachsehen wieder. So hält eine einzelne, die immer so antwortet, die anderen
+  nicht auf, auch nicht in Chrome, das den Service Worker zwischen zwei Bitten beendet.
+  Ist der Speicher voll, holt er bis zum nächsten Nachsehen nichts mehr, statt bei jeder
+  Bitte Aufnahmen zu holen und wegzuwerfen.
 - Eine schon offene App zeigt Neues erst nach einem Neustart: Die Seite lädt sich nicht
   selbst neu, und auf dem iPad läuft Pieks oft tagelang weiter. Nach einem Update dort
   Pieks im App-Umschalter wegwischen und mit Internet neu öffnen.

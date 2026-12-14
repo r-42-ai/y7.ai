@@ -27,7 +27,7 @@ try {
 // andere Stimme), stattdessen CACHE hochzählen: Aufnahmen kommen zuerst aus dem
 // Speicher, ohne neuen CACHE spielten Geräte für immer die alte Fassung. Das wirft
 // alle vorgeladenen Aufnahmen weg; der nächste Start holt sie neu.
-// Stand: Aufnahmen in kurzen Schüben vorladen, 3638 Aufnahmen (Lucy Fennek, Lucie und Kak Ceria)
+// Stand: Frist fürs Schweigen, Ruhe bei vollem Speicher, 3638 Aufnahmen (Lucy Fennek, Lucie und Kak Ceria)
 const CACHE = 'pieks-v1';
 // Die Seite und alles, was sie lädt, in der Reihenfolge von index.html, ohne den Otter (KURS_FILES). addAll
 // ist ganz oder gar nicht: Fehlt eine dieser Dateien auf dem Server, scheitert die Installation, darum steht
@@ -112,8 +112,9 @@ self.addEventListener('activate', e => {
 // Aufnahme ans Ende der Reihe, und nach einer Pause geht es weiter. Erst fünf
 // Fehlschläge in Folge heissen «kein Netz»: dann still Schluss bis zur nächsten Bitte.
 // Ein Abruf, der hängt (die Verbindung schweigt, ohne zu scheitern), gilt nach FRIST als
-// gescheitert, wie in der App (holen in app.js): Sonst wartete jede weitere Bitte auf
-// ihn, solange der Service Worker lebt, und in Safari lebt er, solange die App offen ist.
+// gescheitert (siehe abrufen): Sonst wartete jede weitere Bitte auf ihn, solange der
+// Service Worker lebt, und in Safari lebt er, solange die App offen ist. Ist der Speicher
+// voll, holt er bis zum nächsten Nachsehen (siehe unten) nichts mehr.
 //
 // Ob eine Aufnahme schon da ist, schlägt er einzeln nach (c.match), nie mit c.keys():
 // Dafür liest Safari jede gespeicherte Aufnahme von der Platte, im Simulator bei 2200 bis
@@ -134,15 +135,36 @@ let reihe = null; // was noch nachzuschlagen oder zu holen ist; null: mit der Li
 let pruefwert = null; // über alle Aufnahmen, die es zu holen gibt (kennung wie bei den Dateinamen)
 let luecke = false; // eine Aufnahme aus der Liste kam nicht (kein 200): dann keine Marke
 let fertig = 0; // wann die Reihe zuletzt leer war
-// fetch, das nach FRIST aufgibt. lesen bekommt die Antwort und liest sie (c.put, json()):
-// Der Abbruch beendet auch das Lesen, und die Verbindung ist wieder frei.
+// fetch, das aufgibt, wenn FRIST lang nichts ankommt, weder die Antwort noch ein Stück ihres
+// Inhalts. Die Frist gilt fürs Schweigen, nicht für den ganzen Abruf: Über eine langsame, aber
+// stetige Verbindung (unter 59 kbit/s, etwa ein gedrosseltes Abo oder schwacher Empfang)
+// braucht die grösste Aufnahme, Pieks' Begrüssung (148 KB), über 20 s; mit einer Frist für
+// alles käme sie nie an, und jede Bitte holte einen grossen Teil davon und würfe ihn weg. Den
+// Inhalt liest abrufen ganz, bevor lesen ihn bekommt (c.put, json()): Scheitert dann das
+// Speichern, liegt es am Speicher, nicht am Netz. Der Abbruch beendet auch das Lesen, und die
+// Verbindung ist wieder frei.
 function abrufen(url, cache, lesen) {
   const ab = new AbortController();
-  let uhr;
-  const frist = new Promise((_, nein) => {
-    uhr = setTimeout(() => { ab.abort(); nein(new Error('nach ' + FRIST + ' ms abgebrochen')); }, FRIST);
-  });
-  return Promise.race([fetch(url, { cache, signal: ab.signal }).then(lesen), frist]).finally(() => clearTimeout(uhr));
+  let uhr = 0;
+  let nein;
+  const frist = new Promise((_, n) => { nein = n; });
+  const stellen = () => {
+    clearTimeout(uhr);
+    uhr = setTimeout(() => { ab.abort(); nein(new Error(FRIST + ' ms lang nichts angekommen')); }, FRIST);
+  };
+  const ganz = async r => {
+    stellen();
+    if (!r.ok || !r.body) return r;
+    const leser = r.body.getReader();
+    const teile = [];
+    for (let s = await leser.read(); !s.done; s = await leser.read()) {
+      teile.push(s.value);
+      stellen();
+    }
+    return new Response(new Blob(teile), r);
+  };
+  stellen();
+  return Promise.race([fetch(url, { cache, signal: ab.signal }).then(ganz).then(lesen), frist]).finally(() => clearTimeout(uhr));
 }
 async function audioVorladen() {
   // Die Uhr kann zurückgestellt werden, während die App offen ist: Liegt fertig dann in der
@@ -209,9 +231,17 @@ async function audioVorladen() {
       continue;
     }
     try {
-      // null: gespeichert, sonst der Status, mit dem sie fehlt
-      const fehlt = await abrufen(url, undefined, r => (r.ok ? c.put(url, r).then(() => null) : r.status));
+      // null: gespeichert, 'voll': geholt, aber der Speicher nimmt sie nicht, sonst der Status,
+      // mit dem sie fehlt
+      const fehlt = await abrufen(url, undefined, r => (r.ok ? c.put(url, r).then(() => null, () => 'voll') : r.status));
       reihe.shift();
+      if (fehlt === 'voll') {
+        // Ist der Speicher voll, bis zum nächsten Nachsehen nichts mehr holen: Sonst holte er je
+        // Bitte fünf Aufnahmen und würfe sie weg (fünf Fehlschläge in Folge, siehe oben)
+        reihe = [];
+        fertig = Date.now();
+        return;
+      }
       if (fehlt === null || fehlt === 404) {
         if (fehlt === 404) luecke = true;
         wackler = 0;
