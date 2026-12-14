@@ -3393,15 +3393,23 @@ karte(stand.intro ? 'willkommen' : 'regeln');
 // Als App installierbar und ohne Internet spielbar (siehe sw.js). Danach
 // holt der Service Worker im Hintergrund alle Aufnahmen für unterwegs.
 if ('serviceWorker' in navigator) {
+  // Er holt sie in Schüben von rund 25 s (siehe sw.js), darum bittet die App darum: nach
+  // dem Start, wenn nach einem Update der neue Service Worker übernimmt (die Bitte vom Start
+  // ging noch an den alten), wenn das Netz zurück ist, wenn sie wieder vorn ist, und dazu
+  // jede Dreiviertelminute, solange sie vorn ist. Doppelte Bitten fängt sw.js ab, und ist
+  // alles da, kostet eine Bitte fast nichts. Die Bitte heisst 'schub', nicht mehr
+  // 'vorladen': Ein älterer Service Worker kennt sie nicht und liest so nicht noch einmal
+  // den ganzen Speicher (siehe sw.js).
+  let reg = null;
+  const bitten = () => { if (reg && reg.active && !document.hidden) reg.active.postMessage('schub'); };
+  navigator.serviceWorker.addEventListener('controllerchange', bitten);
+  window.addEventListener('online', bitten);
+  document.addEventListener('visibilitychange', bitten);
+  setInterval(bitten, 45000);
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js')
       .then(() => navigator.serviceWorker.ready)
-      .then(r => {
-        // in kurzen Häppchen (siehe sw.js): jetzt und dann jede Dreiviertelminute, solange die App offen ist
-        const bitten = () => { if (!document.hidden && r.active) r.active.postMessage('vorladen'); };
-        bitten();
-        setInterval(bitten, 45000);
-      })
+      .then(r => { reg = r; bitten(); })
       .catch(() => {});
   });
 }

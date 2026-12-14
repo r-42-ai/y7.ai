@@ -79,9 +79,41 @@ Bild doppelt vorkommt und Deutsch und Russisch sauber getrennt sind.
 - `russisch.js`, `russisch.css` das Lama, seine Ankunft und die Russisch-Ecke
 - `uhr-texte.js` Stationen, Zeiten in Worten, Geschichten, alles, was Capy in der Uhr-Ecke sagt
 - `uhr.js`, `uhr.css` die Kuckucksuhr, die Digitaluhr und die Uhr-Ecke
-- `pruefe.mjs` prüft die Russisch- und Uhr-Inhalte · `make-audio.mjs` vertont alles
+- `pruefe.mjs` prüft die Russisch- und Uhr-Inhalte und den Service Worker · `make-audio.mjs` vertont alles
 - `sw.js`, `manifest.webmanifest` installierbar und offline
 Fehlen die Russisch- oder Uhr-Dateien, läuft Capy wie immer.
+
+## Offline
+- Der Service Worker (`sw.js`) speichert die App und holt, solange sie offen ist, alle
+  knapp 1500 Aufnahmen (rund 30 MB). Seite und Skripte kommen zuerst aus dem Netz, damit
+  Änderungen sofort ankommen, Aufnahmen zuerst aus dem Speicher: Ihr Name ist ein
+  Prüfwert über den Text, unter einem Namen ändert sich also nie der Inhalt.
+- Er holt in Schüben: Nach 25 Sekunden beginnt er keinen neuen Abruf mehr, und er hält
+  dafür kein Ereignis offen. Die App bittet nach dem Start, nach einem Update, wenn das
+  Netz zurück ist, wenn sie wieder vorn ist und dazu jede Dreiviertelminute um den nächsten
+  Schub. Die Bitte heisst `schub`: Ältere Service Worker lasen auf `vorladen` jedes Mal
+  den ganzen Speicher.
+- Ob eine Aufnahme schon da ist, schlägt er einzeln nach, nie mit `keys()`: Dafür liest
+  Safari jede gespeicherte Aufnahme von der Platte, und so lange warten die Aufnahmen, die
+  die App abspielen will. Gemessen im iPhone-Simulator: `keys()` braucht 1.3 bis 2.5 s, und
+  eine gespeicherte Aufnahme kommt so erst nach 1.2 bis 2.4 s statt nach 7 bis 12 ms;
+  schlägt er einzeln nach, bleibt es bei 3 bis 8 ms. Ist alles da, legt er die Marke
+  `vorgeladen.txt` in den Speicher, mit einem Prüfwert über alle Aufnahmen; beim nächsten
+  Start genügt ein Blick darauf. Kommen Aufnahmen dazu, passt der Prüfwert nicht mehr, und
+  er schlägt einmal alle nach. Solange die App offen ist, sieht er alle zehn Minuten wieder
+  nach, so holt er auch, was beim letzten Mal nicht kam.
+- Scheitert ein Abruf, kommt die Aufnahme ans Ende der Reihe; erst fünf Fehlschläge in
+  Folge (rund 15 s) gelten als «kein Netz», dann versucht es der nächste Schub. Ein Abruf
+  gilt als gescheitert, wenn 20 Sekunden lang nichts ankommt, weder die Antwort noch ein
+  Stück davon: So hält einer, der hängt, nichts auf, und über eine langsame, aber stetige
+  Verbindung kommt auch die grösste Aufnahme (176 KB) an, wenn sie länger braucht. Bei 404
+  geht es gleich weiter; jede andere Antwort ohne Aufnahme (503 bei einer Störung, 429,
+  wenn der Server bremst) zählt als Fehlschlag, mit Pause, und die Aufnahme kommt erst beim
+  nächsten Nachsehen wieder dran. So fragt er bei einer Störung je Schub nur fünfmal. Ist
+  der Speicher voll, holt er bis zum nächsten Nachsehen nichts mehr. `pruefe.mjs` hält das
+  fest.
+- Eine schon offene App zeigt Neues erst nach einem Neustart: Nach einem Update auf dem
+  iPad Capy im App-Umschalter wegwischen und mit Internet neu öffnen.
 
 ## Speicher (nur im Browser, pro Gerät)
 - `y7.pyr.stand`: Stufe, Pyramiden, Mandarinen, Hüte, Album, Fakten, Einstellungen
