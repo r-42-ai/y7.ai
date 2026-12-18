@@ -212,6 +212,9 @@ function ergebnisMerken(richtig, ersterVersuch, fach, zaehlt) {
 const rechnenVon = t => (+t.total || 0) - KURS_REIHE.reduce((n, id) => n + (+t[KURSE[id].stats] || 0), 0);
 const heuteGeloest = () => (statsLaden()[heuteKey()] || {}).total || 0;
 const alleGeloest = () => Object.values(statsLaden()).reduce((a, x) => a + (x.total || 0), 0);
+// Die Erfolge, deren Grund allein die Statistik ist (alleGeloest, tageSerie): Das Zurücksetzen von Pieks
+// behält sie, denn es löscht die Statistik nicht
+const ERFOLGE_AUS_STATISTIK = ['erste', 'auf50', 'auf200', 'auf500', 'auf1000', 'tage3', 'tage7'];
 // Tage in Folge mit mindestens einer gelösten Aufgabe (heute zählt, sobald gelöst)
 function tageSerie() {
   const s = statsLaden(), d = new Date();
@@ -367,12 +370,33 @@ const Stimme = (() => {
     // Was nicht kam, wird gleich wieder vergessen (auch nach dem Vorladen): so
     // holt schon die nächste Ansage neu, statt einmal stumm zu bleiben.
     if (roh.has(id)) return gebraucht(roh, id);
-    // Ein Abruf, der hängt, wird nach 20 s abgebrochen: sonst bliebe die Aufnahme
-    // bis zum Neuladen stumm, weil jede Ansage auf denselben Abruf wartete
+    // Ein Abruf, der hängt, wird nach 20 s Stille abgebrochen: sonst bliebe die Aufnahme
+    // bis zum Neuladen stumm, weil jede Ansage auf denselben Abruf wartete. Die Uhr läuft
+    // bei jedem Stück neu an (wie abrufen in sw.js): Auf langsamem Netz kommt ein langer
+    // Fakt so doch ganz an, und der Service Worker, dessen Abruf mit diesem endet, speichert ihn.
     const ab = typeof AbortController === 'function' ? new AbortController() : null;
-    const uhr = ab ? setTimeout(() => ab.abort(), 20000) : 0;
+    let uhr = 0;
+    const wecken = () => { if (ab) { clearTimeout(uhr); uhr = setTimeout(() => ab.abort(), 20000); } };
+    async function lesen(r) {
+      if (!(r.ok && (r.headers.get('Content-Type') || '').startsWith('audio/'))) return null;
+      if (!ab || !r.body || typeof r.body.getReader !== 'function') return r.arrayBuffer();
+      const leser = r.body.getReader(), teile = [];
+      let n = 0;
+      for (;;) {
+        const { done, value } = await leser.read();
+        if (done) break;
+        wecken();
+        teile.push(value);
+        n += value.byteLength;
+      }
+      const alles = new Uint8Array(n);
+      let o = 0;
+      for (const t of teile) { alles.set(t, o); o += t.byteLength; }
+      return alles.buffer;
+    }
+    wecken();
     const p = fetch('audio/' + id + '.mp3', ab ? { signal: ab.signal } : undefined)
-      .then(r => (r.ok && (r.headers.get('Content-Type') || '').startsWith('audio/') ? r.arrayBuffer() : null)).catch(() => null)
+      .then(lesen).catch(() => null)
       .then(daten => { clearTimeout(uhr); if (!daten && roh.get(id) === p) roh.delete(id); return daten; });
     roh.set(id, p);
     // Auch die geholten Dateien nicht ohne Ende: wer sie gerade braucht, hält sein Versprechen selbst
@@ -1477,7 +1501,8 @@ function pruefen() {
   felderZeigen();
   belohnungZeigen();
   if (A.loesungGezeigt) { sag(zieh('falsch')); return; }
-  if (r.art === 'kuerzen') { sag(zieh('falsch_kuerzen')); return; }
+  // Noch nicht gekürzt: Der Tipp bleibt das Kürzen, aber ab dem zweiten Fehler gibt es die Lösung wie sonst
+  if (r.art === 'kuerzen') { if (A.fehler >= 2) $('loesungBtn').hidden = false; sag(zieh('falsch_kuerzen')); return; }
   if (A.fehler >= 3) { loesungZeigen(); return; }
   if (A.fehler === 2) $('loesungBtn').hidden = false;
   const diag = diagnose(r);
@@ -1844,7 +1869,7 @@ function pruefeErfolge(k = {}) {
     nachteule: k.stunde !== undefined && k.stunde >= 19, frueh: k.stunde !== undefined && k.stunde < 8,
     tiere5: tiere >= 5, selten: !!(stand.besucher.ufo || stand.besucher.goldkaefer),
     tiereAlle: tiere >= Object.keys(BESUCHER).length,
-    fakten50: stand.fakten.length >= 50, fakten200: stand.fakten.length >= 200,
+    fakten50: faktenGehoert() >= 50, fakten200: faktenGehoert() >= 200,
     mode: stand.items.length >= 1, modeAlle: stand.items.length >= Object.keys(ITEMS).length,
     kitzel: !!k.kitzel,
   };
@@ -1874,7 +1899,15 @@ async function erfolgeNebenbei(k, nach) {
 const FAKT_ID = new Map();   // Fakt → Kennung (über den gesprochenen Text)
 const faktId = f => { if (!FAKT_ID.has(f)) FAKT_ID.set(f, kennung(sprechtext(f))); return FAKT_ID.get(f); };
 let letzteKat = '';
+// Wie viele der Fakten, wie sie jetzt in fakten.js stehen, Nea schon gehört hat. stand.fakten kann
+// auch Kennungen von Fakten halten, deren Text sich seither geändert hat: Die zählen nicht.
+function faktenGehoert() {
+  const gesehen = new Set(stand.fakten);
+  return FAKTEN.reduce((n, f) => n + (gesehen.has(faktId(f)) ? 1 : 0), 0);
+}
 // Keiner doppelt, bis alle erzählt sind; möglichst nicht zweimal dieselbe Kategorie.
+// Sind alle erzählt, bleiben sie im Album (stand.fakten wird nie geleert), und es kommt
+// einer aus der Hälfte, die am längsten her ist; er rückt ans Ende der Liste.
 // Solange noch nicht alle Fakten vertont sind, kommen zuerst die mit Ton.
 // ohneFranz (auf dem Französisch-Bildschirm): Pieks spricht dort nie Französisch (5.2),
 // also bleiben die Fakten mit französischen Wörtern fürs Rechnen liegen. Sind nur noch
@@ -1882,7 +1915,11 @@ let letzteKat = '';
 function naechsterFakt(ohneFranz = false) {
   const gesehen = new Set(stand.fakten);
   let frei = FAKTEN.filter(f => !gesehen.has(faktId(f)));
-  if (!frei.length) { stand.fakten = []; frei = FAKTEN.slice(); }
+  if (!frei.length) {
+    const wann = new Map(stand.fakten.map((x, i) => [x, i]));
+    const alt = FAKTEN.slice().sort((a, b) => wann.get(faktId(a)) - wann.get(faktId(b)));
+    frei = alt.slice(0, Math.ceil(alt.length / 2));
+  }
   if (ohneFranz) {
     frei = frei.filter(f => !/\b(fondre|racler|Litron|Champollion|Cocorico)\b/.test(sprechtext(f)));
     if (!frei.length) return null;
@@ -1894,7 +1931,8 @@ function naechsterFakt(ohneFranz = false) {
   const anders = frei.filter(f => f.k !== letzteKat);
   const f = pick(anders.length ? anders : frei);
   letzteKat = f.k;
-  stand.fakten.push(faktId(f));
+  const kenn = faktId(f);
+  stand.fakten = stand.fakten.filter(x => x !== kenn).concat(kenn);
   speichern();
   return f;
 }
@@ -1934,7 +1972,7 @@ function faktErzaehlen(wo = { karte: 'faktKarte', kat: 'faktKat', text: 'faktTex
   if (!f) return Promise.resolve(true);
   const vor = wo.vor || zieh('fakt_vor'), kat = FAKT_KAT[f.k] || { name: 'Fakt', icon: '✨' };
   const karte = $(wo.karte), teile = [sprechtext(vor), sprechtext(f)];
-  $(wo.kat).innerHTML = `<span aria-hidden="true">${kat.icon}</span> ${esc(kat.name)} · ${stand.fakten.length} von ${FAKTEN.length}`;
+  $(wo.kat).innerHTML = `<span aria-hidden="true">${kat.icon}</span> ${esc(kat.name)} · ${faktenGehoert()} von ${FAKTEN.length}`;
   $(wo.text).innerHTML = esc(anzeigetext(f));
   $(wo.neu).hidden = false;
   karte.hidden = false;
@@ -2370,7 +2408,7 @@ function albumZeigen(tab = 'tiere', leise = false) {
   $('fensterTitel').textContent = 'Sammelalbum';
   if (neuImAlbum) { neuImAlbum = false; kopfZeigen(); }
   const tiere = Object.keys(stand.besucher).length;
-  const liste = [['tiere', `Besucher ${tiere}/${BESUCHER_REIHE.length}`], ['fakten', `Fakten ${stand.fakten.length}/${FAKTEN.length}`]];
+  const liste = [['tiere', `Besucher ${tiere}/${BESUCHER_REIHE.length}`], ['fakten', `Fakten ${faktenGehoert()}/${FAKTEN.length}`]];
   // Das Wörterheft jedes Kurses: ein Reiter, sobald seine Lehrerin da ist ('woerter' oder 'woerter:u2' für
   // eine Unité). Gibt es nur einen Kurs, heisst sein Reiter «Wörter»; mit mehreren trägt jeder seine Sprache.
   const kurse = kurseDa().filter(k => figurDa(k.lehrer));
@@ -2546,7 +2584,7 @@ function erfolgeZeigen() {
     auf50: [total, 50], auf200: [total, 200], auf500: [total, 500], auf1000: [total, 1000],
     bruch50: [stand.geloest.brueche, 50], liter50: [stand.geloest.volumen, 50], drei50: [stand.geloest.dreisatz, 50],
     schwer25: [stand.schwer, 25], tage3: [tage, 3], tage7: [tage, 7], tiere5: [tiere, 5], tiereAlle: [tiere, BESUCHER_REIHE.length],
-    fakten50: [stand.fakten.length, 50], fakten200: [stand.fakten.length, 200], modeAlle: [stand.items.length, Object.keys(ITEMS).length],
+    fakten50: [faktenGehoert(), 50], fakten200: [faktenGehoert(), 200], modeAlle: [stand.items.length, Object.keys(ITEMS).length],
   };
   for (const k of kurseDa()) Object.assign(fort, k.modul().erfolgFortschritt());
   // Die Erfolge eines Kurses (an ihrer Vorsilbe) erst, wenn es sie zu verdienen gibt: Ohne den Kurs oder
@@ -2656,8 +2694,9 @@ function elternZeigen() {
     else {
       // Die Erfolge der Kurse bleiben (an ihrer Vorsilbe): Ihr Grund (der Stand des Kurses, die
       // Statistik) wird hier nicht gelöscht, sonst kämen sie alle mit der nächsten Aufgabe auf einmal
-      // zurück, samt Bonus-Äpfeln. Nur der Partnerlook geht mit der Garderobe.
-      const bleibt = k => KURS_REIHE.some(id => { const p = KURSE[id].erfolge; return k.startsWith(p) && k !== p + 'partner'; });
+      // zurück, samt Bonus-Äpfeln. Nur der Partnerlook geht mit der Garderobe. Aus demselben Grund
+      // bleiben die von Pieks, die an der Statistik hängen (gelöste Aufgaben, Tage in Folge).
+      const bleibt = k => ERFOLGE_AUS_STATISTIK.includes(k) || KURS_REIHE.some(id => { const p = KURSE[id].erfolge; return k.startsWith(p) && k !== p + 'partner'; });
       const kursErfolge = Object.fromEntries(Object.entries(stand.erfolge).filter(([k]) => bleibt(k)));
       const neu = { aepfel: 0, gesamt: 0, geloest: { brueche: 0, volumen: 0, dreisatz: 0 }, schwer: 0, besterLauf: 0, besucher: {}, tierFakten: {}, fakten: [], items: [] };
       for (const f of Object.values(FIGUREN)) neu[f.an] = leeresOutfit();

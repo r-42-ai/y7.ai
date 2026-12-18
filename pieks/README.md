@@ -245,6 +245,8 @@ Französisch und Indonesisch zusammen.
 - Nach jeder dritten richtigen Aufgabe erzählt Pieks einen, keiner doppelt, bis alle
   dran waren; in den Sprachkursen erst am Ende der Runde. Was ein Besucher daraus schon
   erzählt hat, zählt mit. Im Album lassen sich alle gehörten Fakten nochmal anhören.
+  Sind alle erzählt, bleiben sie dort, und es kommt einer aus der Hälfte, die am längsten
+  her ist.
 
 ## Dateien
 - `index.html` Aufbau und Landschaft · `stil.css` Aussehen · `app.js` Ablauf, Stimme,
@@ -369,6 +371,9 @@ ein Kurs braucht:
   nicht auf, auch nicht in Chrome, das den Service Worker zwischen zwei Bitten beendet.
   Ist der Speicher voll, holt er bis zum nächsten Nachsehen nichts mehr, statt bei jeder
   Bitte Aufnahmen zu holen und wegzuwerfen.
+- Die App selbst gibt eine Aufnahme ebenso erst auf, wenn 20 Sekunden lang kein Stück
+  ankommt: So spielt ein langer Fakt auch über eine langsame Verbindung, und der Service
+  Worker, dessen Abruf sonst mit ihrem abbräche, speichert ihn.
 - Eine schon offene App zeigt Neues erst nach einem Neustart: Die Seite lädt sich nicht
   selbst neu, und auf dem iPad läuft Pieks oft tagelang weiter. Nach einem Update dort
   Pieks im App-Umschalter wegwischen und mit Internet neu öffnen.
