@@ -235,6 +235,10 @@ const TEXTE = {
     'Du kletterst immer höher!',
   ],
 
+  // Yuna stellt die Stufe selbst um (Pyramiden und Bilderrätsel)
+  leichter: ['Gut, wir machen es ein bisschen leichter.', 'Okay, etwas leichter!'],
+  schwerer: ['Okay, jetzt wird es kniffliger!', 'Gut, ein bisschen schwerer!'],
+
   // Vor jedem Fakt
   fakt_vor: ['Wusstest du?', 'Schon gewusst?', 'Stell dir vor:', 'Weisst du was?', 'Hör mal:', 'Spannend:'],
 
@@ -550,7 +554,7 @@ function zahlwort(n) {
   const zehner = Math.floor(n / 10), einer = n % 10;
   return einer ? (einer === 1 ? 'ein' : e[einer]) + 'und' + z[zehner] : z[zehner];
 }
-const RECHENWORT = { '+': 'plus', '−': 'minus', '=': 'gibt' };
+const RECHENWORT = { '+': 'plus', '−': 'minus', '×': 'mal', '=': 'gibt' };   // «mal» für die Bilderrätsel
 const stufentext = n => 'Stufe ' + n + '!';
 
 // Jeder Satz, den die App je abspielen kann, mit gedachtem Satz drumherum
@@ -589,6 +593,7 @@ function alleSaetze() {
   for (let n = 0; n <= 100; n++) dazu(zahlwort(n), 'Rechne mal:', 'plus drei.');
   dazu('plus', 'Rechne mal: zwölf', 'sieben.');
   dazu('minus', 'Rechne mal: zwölf', 'sieben.');
+  dazu('mal', 'Rechne mal: zwölf', 'sieben.');
   dazu('gibt', 'Zwölf plus sieben', 'neunzehn.');
   return liste;
 }

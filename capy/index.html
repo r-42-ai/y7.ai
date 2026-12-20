@@ -239,6 +239,8 @@
     box-shadow: 0 3px 0 rgba(60, 120, 150, 0.12), 0 8px 18px -10px rgba(40, 90, 120, 0.5);
   }
   .level { display: flex; align-items: center; gap: 9px; padding: 5px 14px 5px 5px; }
+  .level:active { transform: translateY(2px); }
+  .level[aria-expanded="true"] { box-shadow: 0 0 0 3px var(--sel), 0 8px 18px -10px rgba(40, 90, 120, 0.5); }
   .level .num {
     min-width: 36px; height: 36px; padding: 0 6px;
     border-radius: 999px;
@@ -295,6 +297,52 @@
     .bar { gap: 6px; }
     .round { width: 40px; height: 40px; }
     .count { padding-right: 11px; }
+  }
+
+  /* Stufe selbst wählen: Tipp auf «Stufe» öffnet «leichter · Stufe 5 · schwerer».
+     Die Knöpfe .sw-knopf nutzt auch die Rätsel-Ecke (raetsel.css). */
+  .bar { position: relative; z-index: 4; }
+  .stufen-wahl {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 12px;
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px;
+    border-radius: 24px;
+    animation: popin .3s cubic-bezier(.3, 1.4, .5, 1) both;
+  }
+  .stufen-wahl[hidden] { display: none; }
+  .stufen-wahl::before {
+    content: "";
+    position: absolute;
+    left: 26px; top: -7px;
+    width: 16px; height: 16px;
+    background: inherit;
+    transform: rotate(45deg);
+    border-radius: 3px;
+  }
+  .sw-stufe { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 1; padding: 0 4px; }
+  .sw-stufe small { font-size: 13px; color: var(--soft); font-weight: 800; }
+  .sw-stufe b { font-size: 26px; font-weight: 800; color: var(--leaf-ink); }
+  .sw-knopf {
+    --sh: #B5DCEE;
+    position: relative;
+    height: 48px;
+    padding: 0 14px;
+    border-radius: 16px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 17px; font-weight: 800;
+    white-space: nowrap;
+    box-shadow: 0 4px 0 var(--sh);
+  }
+  .sw-knopf svg { width: 22px; height: 22px; flex: none; }
+  .sw-knopf.leichter { background: #DDF1FB; color: #2A6F94; }
+  .sw-knopf.schwerer { background: #FFE6C7; color: #A65200; --sh: #F0C58E; }
+  .sw-knopf:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--sh); }
+  .sw-knopf:disabled { opacity: .4; cursor: default; transform: none; box-shadow: 0 4px 0 var(--sh); }
+  @media (max-width: 420px) {
+    .sw-knopf { height: 44px; padding: 0 10px; font-size: 15px; gap: 4px; }
+    .sw-knopf svg { width: 18px; height: 18px; }
   }
 
   /* Bühne mit der Pyramide */
@@ -950,6 +998,7 @@
 <!-- nach dem eigenen Stil, damit die Russisch-Ecke bei Gleichstand gewinnt -->
 <link rel="stylesheet" href="russisch.css">
 <link rel="stylesheet" href="uhr.css">
+<link rel="stylesheet" href="raetsel.css">
 </head>
 <body>
 
@@ -1320,9 +1369,14 @@
 
 <main class="app">
   <header class="bar">
-    <div class="level pill" id="level">
+    <button class="level pill" id="level" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="stufenWahl">
       <span class="num" id="lvl">1</span>
       <span class="lbl"><small>Stufe</small><span class="track"><i id="lvlbar"></i></span></span>
+    </button>
+    <div class="stufen-wahl pill" id="stufenWahl" role="group" aria-label="Stufe wählen" hidden>
+      <button class="sw-knopf leichter" id="swLeichter" type="button" data-d="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12 H19" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg><span>leichter</span></button>
+      <span class="sw-stufe"><small>Stufe</small><b id="swStufe">1</b></span>
+      <button class="sw-knopf schwerer" id="swSchwerer" type="button" data-d="1"><span>schwerer</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12 H19 M12 5 V19" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg></button>
     </div>
     <div class="title">Zahlen-Capy</div>
     <button class="count pill" id="count" type="button" aria-label="Mandarinen: Schatzkiste öffnen">
@@ -1330,6 +1384,7 @@
       <span id="solved">0</span>
     </button>
     <button class="round pill album" id="album" type="button" aria-label="Album"><svg viewBox="0 0 24 24"><use href="#i-album"/></svg></button>
+    <button class="round pill raetsel-kopfknopf" id="raetselKnopf" type="button" aria-label="Bilderrätsel" hidden></button>
     <button class="round pill uhr-kopfknopf" id="uhrKnopf" type="button" aria-label="Uhr lernen" hidden></button>
     <button class="round pill ru-kopfknopf" id="ruKnopf" type="button" aria-label="Russisch" hidden></button>
     <button class="round pill" id="stimme" type="button" aria-label="Vorlesen ausschalten"><svg viewBox="0 0 24 24"><use href="#i-stimme"/></svg></button>
@@ -1470,6 +1525,7 @@
     <button class="go" id="los" type="button">Los geht's!</button>
     <button class="go zweit" id="losRu" type="button" hidden>Russisch</button>
     <button class="go uhr-los" id="losUhr" type="button" hidden>Uhr lernen</button>
+    <button class="go raetsel-los" id="losRaetsel" type="button" hidden>Bilderrätsel</button>
   </div>
 </div>
 
@@ -1970,7 +2026,8 @@ let letzte = '';
 let serie = 0;         // richtige Antworten hintereinander, ohne Fehler
 let warteTimer = 0;    // Capy meldet sich, wenn lange nichts passiert
 
-function neuePyramide() {
+// grund: 'leichter' oder 'schwerer', wenn Yuna die Stufe gerade selbst umgestellt hat
+function neuePyramide(grund) {
   const lvl = stufe();
   const vorherN = P ? P.geo.n : 0, vorherMax = P ? LEVELS[P.level].max : 0;
   let p, key;
@@ -1995,7 +2052,8 @@ function neuePyramide() {
 
   const n = P.geo.n;
   let text;
-  if (stand.solved < 2) text = zieh('erste');
+  if (grund) text = zieh(grund);
+  else if (stand.solved < 2) text = zieh('erste');
   else if (vorherMax && LEVELS[P.level].max > 50 && vorherMax <= 50) text = zieh('start_hundert');
   else if (vorherN && n > vorherN) text = zieh('start_hoeher');
   else if (n === 6 && Math.random() < 0.3) text = zieh('start_gross');
@@ -2508,9 +2566,10 @@ function freundeZeigen(neu) {
 function stufeZeigen() {
   const l = stufe();
   $('lvl').textContent = l + 1;
-  $('level').setAttribute('aria-label', 'Stufe ' + (l + 1));
+  $('level').setAttribute('aria-label', 'Stufe ' + (l + 1) + ': leichter oder schwerer machen');
   const anteil = l === LEVELS.length - 1 && stand.skill >= LEVELS.length - 0.02 ? 1 : stand.skill - l;
   $('lvlbar').style.width = Math.round(clamp(anteil, 0, 1) * 100) + '%';
+  if (!$('stufenWahl').hidden) stufenWahlZeigen();
 }
 
 function tonZeigen() {
@@ -2646,8 +2705,8 @@ const Welt = (() => {
 })();
 
 // Eine Karte oder die Schatzkiste liegt über dem Spiel
-// (auch die Karten und die Russisch-Ecke aus russisch.js, die Uhr-Ecke aus uhr.js)
-const verdeckt = () => !!document.querySelector('.overlay:not([hidden]), #ru:not([hidden]), #uhr:not([hidden])');
+// (auch die Karten und die Russisch-Ecke aus russisch.js, die Uhr-Ecke aus uhr.js, die Rätsel-Ecke aus raetsel.js)
+const verdeckt = () => !!document.querySelector('.overlay:not([hidden]), #ru:not([hidden]), #uhr:not([hidden]), #raetsel:not([hidden])');
 
 /* =====================================================================
    BESUCH: Ab und zu läuft ein Tier über die Wiese oder fliegt vorbei.
@@ -3338,6 +3397,39 @@ $('stimme').addEventListener('click', () => {
   else Stimme.stopp();
 });
 $('help').addEventListener('click', () => karte('regeln'));
+
+/* ---------- Stufe selbst wählen ----------
+   Tipp auf «Stufe» oben: «leichter» und «schwerer» wirken sofort, mit einer neuen
+   Pyramide auf der neuen Stufe. Danach passt sich die Stufe weiter an wie immer. */
+function stufenWahl(auf) {
+  $('stufenWahl').hidden = !auf;
+  $('level').setAttribute('aria-expanded', String(auf));
+  if (auf) stufenWahlZeigen();
+}
+function stufenWahlZeigen() {
+  const l = stufe();
+  $('swStufe').textContent = l + 1;
+  $('swLeichter').disabled = l === 0;
+  $('swSchwerer').disabled = l === LEVELS.length - 1;
+}
+function stufeWaehlen(d) {
+  const alt = stufe(), neu = clamp(alt + d, 0, LEVELS.length - 1);
+  if (neu === alt) return;
+  stand.skill = neu + 0.35;
+  speichern();
+  Ton.tipp();
+  neuePyramide(d < 0 ? 'leichter' : 'schwerer');
+  stufenWahlZeigen();
+}
+$('level').addEventListener('click', () => { Ton.tipp(); stufenWahl($('stufenWahl').hidden); });
+$('stufenWahl').addEventListener('click', e => {
+  const b = e.target.closest('[data-d]');
+  if (b && !b.disabled) stufeWaehlen(+b.dataset.d);
+});
+// Ein Tipp irgendwo sonst schliesst die Wahl wieder
+document.addEventListener('pointerdown', e => {
+  if (!$('stufenWahl').hidden && !e.target.closest('#stufenWahl, #level')) stufenWahl(false);
+}, { passive: true });
 $('count').addEventListener('click', () => Kiste.auf('huete'));
 $('album').addEventListener('click', () => Kiste.auf('tiere'));
 $('vorlesen').addEventListener('click', () => { audio(); Stimme.sprechen([sprechtext(ANLEITUNG)]); });
@@ -3420,5 +3512,9 @@ if ('serviceWorker' in navigator) {
 <!-- Die Uhr lernen mit Capys Kuckucksuhr. Fehlen diese Dateien, läuft alles andere wie immer. -->
 <script src="uhr-texte.js"></script>
 <script src="uhr.js"></script>
+<!-- Bilderrätsel mit Capy. Fehlen diese Dateien, läuft alles andere wie immer. -->
+<script src="raetsel-bau.js"></script>
+<script src="raetsel-texte.js"></script>
+<script src="raetsel.js"></script>
 </body>
 </html>

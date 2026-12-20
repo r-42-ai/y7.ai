@@ -1,4 +1,4 @@
-# Zahlen-Capy — Yunas Zahlenpyramiden, mit der Uhr und Russisch vom Lama
+# Zahlen-Capy — Yunas Zahlenpyramiden, mit Bilderrätseln, der Uhr und Russisch vom Lama
 
 URL: https://y7.ai/capy/ (vorher /pyr/). Gebaut für das Tablet (quer und hochkant),
 läuft auch auf dem Handy und am Computer. Installierbar und ohne Internet spielbar.
@@ -6,11 +6,40 @@ läuft auch auf dem Handy und am Computer. Installierbar und ohne Internet spiel
 ## Zahlenpyramiden mit Capy
 - Zwei Steine nebeneinander ergeben den Stein darüber. 18 Stufen, von drei Stockwerken
   bis 10 bis zu sechs Stockwerken bis 100; die Stufe passt sich an, wie gut es läuft.
+- Ein Tipp auf «Stufe» oben links öffnet **leichter / schwerer**: Das gilt sofort, mit einer
+  neuen Pyramide, und bleibt gespeichert. Danach passt sich die Stufe wieder an.
 - Jede Pyramide bringt eine Mandarine. In der **Schatzkiste** (Tipp auf den Zähler) holt
   Yuna damit Hüte für Capy, schaut das Tier-Album an und hört alle Fakten nochmal.
 - Freunde kommen nach 2, 4, 7, 11, 16, 22, 30, 40, 55, 75 und 100 Pyramiden.
 - Die Landschaft folgt Jahreszeit und Sonne in Zug. Zum Ausprobieren:
   `?jz=winter` (fruehling, sommer, herbst) und `?zeit=nacht` (tag, abend).
+
+## Bilderrätsel
+Jedes Bild ist eine Zahl, gleiche Bilder sind gleich viel: «🍎 + 🍎 = 10, 🍎 + 🍌 = 9,
+🍌 = ?». Der Knopf mit Kreis und Quadrat oben in der Kopfzeile (oder «Bilderrätsel» auf der
+Begrüssungskarte) öffnet die **Rätsel-Ecke**. Bilder: Formen, Früchte, Tiere und Sachen, je
+Rätsel aus einem Thema, gezeichnet wie der Rest des Spiels.
+
+- **12 Stufen**: 1 zwei gleiche · 2 drei gleiche · 3 zwei Bilder · 4 Bilder mischen · 5 drei
+  Bilder · 6 bis 50 · 7 Minus · 8 Minus bis 50 · 9 Mal · 10 Mal bis 100 (Zeilen durcheinander) ·
+  11 Gruppen (drei Bananen auf einem Kärtchen sind dreimal eine Banane) · 12 Punkt vor Strich.
+  Mal steht als Malpunkt da, wie in der Schule.
+- **Stufe**: Oben in der Karte stehen **leichter** und **schwerer**, sie gelten sofort mit
+  einem neuen Rätsel und bleiben gespeichert. Sonst: ohne Fehler eine Drittelstufe hinauf,
+  mit vielen Fehlern oder Tipps etwas hinunter.
+- **Eingabe**: grosse Zahlentasten und ✓, wie bei den Pyramiden.
+- **Falsch**: Beim ersten Mal sagt Capy, was wohl los ist (Gruppe wie ein Bild gezählt, von
+  links gerechnet statt zuerst Mal, Plus statt Minus) oder lässt die Zeile leuchten, mit der
+  man anfangen kann. Ab dem zweiten Mal kommen Tipps von selbst, beim dritten Mal Zahlen.
+- **Tipp** (Glühbirne): zuerst die Zeile mit «?» für das gesuchte Bild («Schau mal: ? + ? =
+  10»), dann bekommt das Bild seine Zahl («5 + 5 = 10»), Bild für Bild; am Ende die Frage
+  («Rechne: 5 + 4»).
+- Jedes Rätsel bringt eine Mandarine, wie eine Pyramide.
+
+Die Rätsel baut `raetsel-bau.js`, ohne Browser. Jedes Rätsel hat genau eine Lösung in ganzen
+Zahlen (nachgerechnet von 0 bis 200), lässt sich Zeile für Zeile lösen, ohne zu raten, und
+bleibt in Zahlen, die zur Stufe passen. `node capy/pruefe.mjs` rechnet je Stufe 400 Rätsel
+mit einem eigenen Löser nach. Texte und Bilder: `raetsel-texte.js`.
 
 ## Die Uhr mit Capys Kuckucksuhr
 Die Uhr oben in der Kopfzeile zeigt die echte Zeit; ein Tipp darauf (oder «Uhr lernen» auf
@@ -79,9 +108,12 @@ Bild doppelt vorkommt und Deutsch und Russisch sauber getrennt sind.
 - `russisch.js`, `russisch.css` das Lama, seine Ankunft und die Russisch-Ecke
 - `uhr-texte.js` Stationen, Zeiten in Worten, Geschichten, alles, was Capy in der Uhr-Ecke sagt
 - `uhr.js`, `uhr.css` die Kuckucksuhr, die Digitaluhr und die Uhr-Ecke
-- `pruefe.mjs` prüft die Russisch- und Uhr-Inhalte und den Service Worker · `make-audio.mjs` vertont alles
+- `raetsel-bau.js` Stufen, Rätsel bauen und lösen (auch für `pruefe.mjs`)
+- `raetsel-texte.js` Bilder je Thema, alles, was Capy in der Rätsel-Ecke sagt
+- `raetsel.js`, `raetsel.css` die Rätsel-Ecke
+- `pruefe.mjs` prüft die Russisch-, Uhr- und Rätsel-Inhalte und den Service Worker · `make-audio.mjs` vertont alles
 - `sw.js`, `manifest.webmanifest` installierbar und offline
-Fehlen die Russisch- oder Uhr-Dateien, läuft Capy wie immer.
+Fehlen die Russisch-, Uhr- oder Rätsel-Dateien, läuft Capy wie immer.
 
 ## Offline
 - Der Service Worker (`sw.js`) speichert die App und holt, solange sie offen ist, alle
@@ -122,11 +154,13 @@ Fehlen die Russisch- oder Uhr-Dateien, läuft Capy wie immer.
   (Fragezeichen) löscht nur das Gelernte; das Lama bleibt.
 - `y7.capy.uhr`: geschaffte Stationen mit Sternen, Stärke je Art von Zeit (halb, Viertel vor,
   Digitaluhr …), Tag der letzten Runde. «Uhr-Fortschritt löschen» im Elternbereich.
+- `y7.capy.raetsel`: Stufe, gelöste Rätsel, was schon angekündigt wurde (Minus, Mal, Gruppen …).
+  «Rätsel-Fortschritt löschen» im Elternbereich.
 
 ## Vertonung (ElevenLabs)
 | Stimme | Wer | Dateien |
 |---|---|---|
-| `c` | Capy, «Sandra Squirrel – Quirky Explorer» (auch in der Uhr-Ecke) | `audio/<prüfwert>.mp3` |
+| `c` | Capy, «Sandra Squirrel – Quirky Explorer» (auch in der Uhr- und Rätsel-Ecke) | `audio/<prüfwert>.mp3` |
 | `l` | das Lama, «Kate – Multilingual Storyteller» (Russisch und Deutsch) | `audio/l-<prüfwert>.mp3`, langsam `audio/ll-…` |
 
 - Der Dateiname ist ein Prüfwert über den gesprochenen Text: Ändert sich ein Satz,

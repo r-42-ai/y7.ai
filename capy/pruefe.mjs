@@ -11,6 +11,15 @@
  * - jede Fünf-Minuten-Zeit hat ihre eigenen Worte, jede Station gültige Arten
  * - jede Geschichte aus Capys Tag passt zu mindestens einer Viertelstunde
  * - angezeigte Texte in Schweizer Schreibweise (ss statt ß)
+ * Und die Bilderrätsel (raetsel-bau.js, raetsel-texte.js), mit eigenem Rechner:
+ * - je Stufe werden Hunderte Rätsel gebaut (mit festem Startwert, also jedes Mal
+ *   dieselben), und jedes hat genau eine Lösung in ganzen Zahlen von 0 bis 150,
+ *   gefunden durch rohes Durchprobieren ohne die Rechnerei aus raetsel-bau.js
+ * - ein Kind kommt Zeile für Zeile drauf, ohne zu raten
+ * - alle Zahlen passen in die Stufe (nichts unter 0, nichts über ihr Maximum),
+ *   und jede Stufe hat, was sie verspricht (Minus, Mal, Gruppen, Punkt vor Strich)
+ * - die Frage schreibt keine Zeile ab, und nichts hebt sich auf
+ * - Rätsel mit zwei Lösungen oder nur mit Raten erkennt die Prüfung auch
  * Und den Service Worker (sw.js), in einer nachgebauten Umgebung mit Uhr:
  * - er lädt alle Aufnahmen in Schüben von rund 25 s vor, ohne ein Ereignis offen
  *   zu halten und ohne je den ganzen Speicher zu lesen (keys()); ist alles da,
@@ -30,6 +39,8 @@ const DIR = dirname(fileURLToPath(import.meta.url));
 const TX = createRequire(import.meta.url)('./texte.js');
 const R = createRequire(import.meta.url)('./russisch-texte.js');
 const U = createRequire(import.meta.url)('./uhr-texte.js');
+const RB = createRequire(import.meta.url)('./raetsel-bau.js');
+const RT = createRequire(import.meta.url)('./raetsel-texte.js');
 const fehler = [];
 const KYR = /[А-Яа-яЁё]/;
 const nurBuchstaben = s => s.toUpperCase().replace(/[^А-ЯЁ]/g, '').split('');
@@ -108,6 +119,160 @@ for (const sz of U.UHR_SZENEN) {
 const uhrAnzeige = [...Object.values(U.UHR_TEXTE).flatMap(v => (Array.isArray(v) ? v : Object.values(v))), ...U.UHR_STATIONEN.flatMap(st => st.lern),
   ...U.UHR_SZENEN, ...Object.values(U.UHR_CAPY).flat()].map(e => (typeof e === 'string' ? e : e.t));
 for (const t of uhrAnzeige) if (/ß/.test(t)) fehler.push('Uhr: «' + t + '» hat ein ß (Schweizer Schreibweise: ss).');
+
+// Bilderrätsel: bauen mit festem Startwert und unabhängig nachrechnen. Der Rechner hier ist ein eigener
+// (nicht rzRechnen aus raetsel-bau.js), damit ein Fehler dort nicht sich selbst bestätigt.
+const raetselStand = (() => {
+  const melde = t => fehler.push('Rätsel: ' + t);
+  // Punkt vor Strich: zuerst alle × zusammenfassen, dann von links nach rechts
+  const auswerten = (a, w) => {
+    const zahlen = a.terme.map(t => t.n * w[t.b]), ops = a.ops.slice();
+    for (let i = 0; i < ops.length;) {
+      if (ops[i] === '×') { zahlen.splice(i, 2, zahlen[i] * zahlen[i + 1]); ops.splice(i, 1); } else i++;
+    }
+    return ops.reduce((x, op, i) => (op === '+' ? x + zahlen[i + 1] : x - zahlen[i + 1]), zahlen[0]);
+  };
+  const bilderIn = a => [...new Set(a.terme.map(t => t.b))];
+  const GRENZE = 150;
+  // Rohes Durchprobieren: jede Zahl 0 … GRENZE für jedes Bild; eine Zeile wird geprüft, sobald alle ihre Bilder eine Zahl haben
+  function loesungen(r) {
+    const w = new Array(r.k).fill(null), alle = [];
+    (function weiter(b) {
+      if (alle.length > 1) return;
+      if (b === r.k) { alle.push(w.slice()); return; }
+      for (let x = 0; x <= GRENZE; x++) {
+        w[b] = x;
+        if (r.zeilen.every(z => bilderIn(z.a).some(c => w[c] === null || c > b) || auswerten(z.a, w) === z.r)) weiter(b + 1);
+      }
+      w[b] = null;
+    })(0);
+    return alle;
+  }
+  // Wie ein Kind: irgendeine Zeile mit nur einem unbekannten Bild, und sie lässt genau eine Zahl zu
+  function zeileFuerZeile(r) {
+    const w = new Array(r.k).fill(null);
+    for (let schritt = 0; schritt < r.k; schritt++) {
+      const z = r.zeilen.find(z => bilderIn(z.a).filter(c => w[c] === null).length === 1);
+      if (!z) return false;
+      const b = bilderIn(z.a).find(c => w[c] === null), passt = [];
+      for (let x = 0; x <= GRENZE; x++) { w[b] = x; if (auswerten(z.a, w) === z.r) passt.push(x); }
+      if (passt.length !== 1) return false;
+      w[b] = passt[0];
+    }
+    return w;
+  }
+  // Fester Startwert: jede Prüfung baut dieselben Rätsel
+  const zufallVon = start => () => { start = (start + 0x6D2B79F5) | 0; let t = Math.imul(start ^ (start >>> 15), 1 | start); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const text = a => a.terme.map((t, i) => (i ? ' ' + a.ops[i - 1] + ' ' : '') + (t.n > 1 ? '[' + t.n + '×' + 'ABC'[t.b] + ']' : 'ABC'[t.b])).join('');
+  const zeigen = r => r.zeilen.map(z => text(z.a) + ' = ' + z.r).join(' | ') + ' | ' + text(r.frage) + ' = ?';
+  const JE_STUFE = 400;
+  let gebaut = 0;
+  RB.RAETSEL_STUFEN.forEach((L, s) => {
+    const zufall = zufallVon(1000 + s), arten = new Set(), formen = new Set();
+    let falsch = 0;
+    for (let i = 0; i < JE_STUFE && falsch < 3; i++) {
+      const r = RB.rzBaue(s, zufall), was = 'Stufe ' + (s + 1) + ' «' + zeigen(r) + '»: ';
+      const vorher = fehler.length;
+      gebaut++;
+      formen.add(zeigen(r));
+      if (r.stufe !== s || r.k < L.k[0] || r.k > L.k[1]) melde(was + r.k + ' Bilder statt ' + L.k.join('–') + ' (Notlösung?)');
+      if (new Set(r.werte).size !== r.k) melde(was + 'zwei Bilder haben dieselbe Zahl ' + r.werte.join(', '));
+      if (r.werte.some(v => v < L.wert[0] || v > L.wert[1])) melde(was + 'Zahlen ' + r.werte.join(', ') + ' ausserhalb ' + L.wert.join('–'));
+      for (const z of r.zeilen) if (auswerten(z.a, r.werte) !== z.r) melde(was + 'die Zeile «' + text(z.a) + '» gibt nicht ' + z.r);
+      if (auswerten(r.frage, r.werte) !== r.antwort) melde(was + 'die Antwort ' + r.antwort + ' stimmt nicht');
+      // Genau eine Lösung, und zwar die, mit der gebaut wurde
+      const l = loesungen(r);
+      if (l.length !== 1) melde(was + (l.length ? 'mehr als eine Lösung: ' + l.map(x => x.join(',')).join(' / ') : 'keine Lösung'));
+      else if (l[0].join() !== r.werte.join()) melde(was + 'die Lösung ' + l[0].join(',') + ' ist nicht ' + r.werte.join(','));
+      const w = zeileFuerZeile(r);
+      if (!w) melde(was + 'lässt sich nicht Zeile für Zeile lösen');
+      // Die Schritte für die Tipps: jede Zeile hat beim Tipp nur noch dieses Bild offen
+      const bekannt = new Set();
+      if (!r.schritte || r.schritte.length !== r.k) melde(was + 'Schritte für die Tipps fehlen');
+      else for (const st of r.schritte) {
+        const offen = bilderIn(r.zeilen[st.zeile].a).filter(c => !bekannt.has(c));
+        if (offen.length !== 1 || offen[0] !== st.b || st.wert !== r.werte[st.b]) melde(was + 'Tipp-Schritt ' + JSON.stringify(st) + ' passt nicht');
+        bekannt.add(st.b);
+      }
+      // Alles in der Stufe: jeder Teil, jedes Produkt, jeder Zwischenschritt von 0 bis max, Antwort ab 1
+      for (const a of r.zeilen.map(z => z.a).concat([r.frage])) {
+        const zahlen = a.terme.map(t => t.n * r.werte[t.b]);
+        let x = zahlen[0];
+        const unterwegs = [...zahlen];
+        const ops = a.ops.slice(), z2 = zahlen.slice();
+        for (let i = 0; i < ops.length;) { if (ops[i] === '×') { z2.splice(i, 2, z2[i] * z2[i + 1]); ops.splice(i, 1); unterwegs.push(z2[i]); } else i++; }
+        x = z2[0];
+        ops.forEach((op, i) => { x = op === '+' ? x + z2[i + 1] : x - z2[i + 1]; unterwegs.push(x); });
+        if (Math.min(...unterwegs) < 0 || Math.max(...unterwegs) > L.max) melde(was + '«' + text(a) + '» geht unterwegs aus 0 bis ' + L.max + ' hinaus');
+        if (x < 1) melde(was + '«' + text(a) + '» ergibt ' + x);
+        // Mal nie mit einer Gruppe (drei Bananen mal …): zu verwirrend
+        a.ops.forEach((op, i) => { if (op === '×' && (a.terme[i].n > 1 || a.terme[i + 1].n > 1)) melde(was + 'Mal mit einer Gruppe'); });
+        if (a.terme.length > 3) melde(was + 'mehr als drei Teile in «' + text(a) + '»');
+        a.ops.forEach(op => arten.add(op));
+        if (a.terme.some(t => t.n > 1)) arten.add('gruppe');
+      }
+      if (String(r.antwort).length > RB.rzStellen(s)) melde(was + 'die Antwort hat mehr Ziffern, als man tippen kann');
+      // Die Frage
+      if (r.zeilen.some(z => RB.rzGleich(z.a, r.frage))) melde(was + 'die Frage schreibt eine Zeile ab');
+      if (RB.rzHebtAuf(r.frage)) melde(was + 'in der Frage hebt sich etwas auf');
+      if (L.frage === 'bild' && (r.frage.terme.length !== 1 || r.frage.terme[0].b !== r.k - 1)) melde(was + 'fragt nicht nach dem letzten Bild');
+      if (r.k > 1 && !r.frage.terme.some(t => t.b === r.k - 1)) melde(was + 'die Frage braucht nicht alle Bilder');
+      if (L.frage === 'punkt') {
+        if (!r.frage.ops.includes('×') || !r.frage.ops.some(op => op !== '×')) melde(was + 'Punkt vor Strich ohne Mal und Plus/Minus');
+        if (RB.rzVonLinks(r.frage, r.werte) === r.antwort) melde(was + 'von links gerechnet kommt dasselbe heraus');
+      }
+      if (L.muss && !r.zeilen.some(z => z.a.ops.includes(L.muss)) && !r.frage.ops.includes(L.muss)) melde(was + 'ohne «' + L.muss + '»');
+      if (L.gruppen && !r.zeilen.some(z => RB.rzHatGruppe(z.a))) melde(was + 'ohne Gruppe');
+      if (!L.gruppen && [...r.zeilen.map(z => z.a), r.frage].some(RB.rzHatGruppe)) melde(was + 'Gruppe zu früh');
+      const erlaubt = new Set(['+', ...L.neu.map(n => ({ minus: '−', mal: '×' }[n])).filter(Boolean), ...(L.fops || [])]);
+      for (const op of [...r.zeilen.flatMap(z => z.a.ops), ...r.frage.ops]) if (!erlaubt.has(op)) melde(was + '«' + op + '» gehört nicht in diese Stufe');
+      if (fehler.length > vorher) falsch++;
+    }
+    // Stufe 1 kennt nur neun Rätsel (2 + 2 bis 10 + 10, dazu wechseln die Bilder), die anderen viele
+    if (formen.size < Math.min(JE_STUFE * 0.2, 9)) melde('Stufe ' + (s + 1) + ': nur ' + formen.size + ' verschiedene Rätsel von ' + JE_STUFE);
+    if (L.muss && !arten.has(L.muss)) melde('Stufe ' + (s + 1) + ': nie «' + L.muss + '»');
+  });
+  // Die Stufen werden schwerer: grösste Zahl und Zahl der Bilder sinken nie
+  RB.RAETSEL_STUFEN.forEach((L, s) => { if (s && L.k[1] < RB.RAETSEL_STUFEN[s - 1].k[1] - 1) melde('Stufe ' + (s + 1) + ' hat weniger Bilder als die davor'); });
+
+  // Die Prüfung selbst: Rätsel mit zwei Lösungen, mit 0 als Falle oder nur mit Raten muss sie erkennen
+  const plus = (...bs) => ({ terme: bs.map(b => ({ b, n: 1 })), ops: new Array(bs.length - 1).fill('+') });
+  const mal = (x, y) => ({ terme: [{ b: x, n: 1 }, { b: y, n: 1 }], ops: ['×'] });
+  const minus = (x, y) => ({ terme: [{ b: x, n: 1 }, { b: y, n: 1 }], ops: ['−'] });
+  const faelle = [
+    { was: 'A + B = 10 allein', r: { k: 2, zeilen: [{ a: plus(0, 1), r: 10 }] }, eine: false, schritt: false },
+    { was: 'A × B = 12 allein', r: { k: 2, zeilen: [{ a: mal(0, 1), r: 12 }] }, eine: false, schritt: false },
+    { was: 'A + A = 0, A × B = 0 (0 als Falle)', r: { k: 2, zeilen: [{ a: plus(0, 0), r: 0 }, { a: mal(0, 1), r: 0 }] }, eine: false, schritt: false },
+    { was: 'A + B = 10, A − B = 2 (nur mit Raten)', r: { k: 2, zeilen: [{ a: plus(0, 1), r: 10 }, { a: minus(0, 1), r: 2 }] }, eine: true, schritt: false },
+    { was: 'A + A = 10, A + B = 9', r: { k: 2, zeilen: [{ a: plus(0, 0), r: 10 }, { a: plus(0, 1), r: 9 }] }, eine: true, schritt: true },
+    { was: 'A + A = 7 (keine ganze Zahl)', r: { k: 1, zeilen: [{ a: plus(0, 0), r: 7 }] }, keine: true, schritt: false },
+  ];
+  for (const f of faelle) {
+    const l = loesungen(f.r), lb = RB.rzLoesungen(f.r);
+    if (f.keine ? l.length !== 0 : (l.length === 1) !== f.eine) melde('Prüfung: «' + f.was + '» falsch erkannt (' + l.length + ' Lösungen)');
+    if (lb.length !== Math.min(l.length, 2)) melde('Prüfung: rzLoesungen findet bei «' + f.was + '» ' + lb.length + ' statt ' + Math.min(l.length, 2));
+    if (!!zeileFuerZeile(f.r) !== f.schritt || !!RB.rzSchritte(f.r) !== f.schritt) melde('Prüfung: «' + f.was + '» Zeile für Zeile falsch erkannt');
+  }
+  const punkt = { terme: [{ b: 0, n: 1 }, { b: 1, n: 1 }, { b: 2, n: 1 }], ops: ['+', '×'] };
+  if (RB.rzRechnen(punkt, [2, 3, 4]).wert !== 14 || RB.rzVonLinks(punkt, [2, 3, 4]) !== 20 || auswerten(punkt, [2, 3, 4]) !== 14) melde('Prüfung: 2 + 3 × 4 falsch gerechnet');
+  const gruppe = { terme: [{ b: 0, n: 3 }, { b: 1, n: 1 }], ops: ['+'] };
+  if (RB.rzRechnen(gruppe, [2, 5]).wert !== 11 || RB.rzRechnen(RB.rzEinzeln(gruppe), [2, 5]).wert !== 7) melde('Prüfung: Gruppe aus drei Bildern falsch gerechnet');
+
+  // Texte: Schweizer Schreibweise, jede Liste hat etwas, jedes Bild hat einen Namen
+  for (const [name, pool] of Object.entries(RT.RAETSEL_TEXTE)) {
+    if (!pool.length) melde('«' + name + '» ist leer');
+    for (const e of pool) if (/ß/.test(typeof e === 'string' ? e : e.t)) melde('«' + (e.t || e) + '» hat ein ß (Schweizer Schreibweise: ss)');
+  }
+  const ids = Object.values(RT.RAETSEL_BILDER).flat().map(b => b.id);
+  if (new Set(ids).size !== ids.length) melde('ein Bild steht zweimal in RAETSEL_BILDER');
+  const groesstes = Math.max(...RB.RAETSEL_STUFEN.map(L => L.k[1]));
+  for (const [thema, bilder] of Object.entries(RT.RAETSEL_BILDER)) if (bilder.length < groesstes) melde('Thema ' + thema + ' hat zu wenige Bilder');
+  for (const t of ['leichter', 'schwerer', 'fertig_muehsam']) if (!TX.TEXTE[t] || !TX.TEXTE[t].length) melde('texte.js: «' + t + '» fehlt');
+  if (TX.RECHENWORT['×'] !== 'mal') melde('texte.js: «mal» fehlt in RECHENWORT');
+  // «wie viel» steht in Tipps für das gesuchte Bild («fünf plus wie viel gibt neun») und braucht eine Aufnahme
+  if (!RT.raetselAufnahmen().some(a => a.s === RT.RZ_WIEVIEL)) melde('«' + RT.RZ_WIEVIEL + '» fehlt in raetselAufnahmen()');
+  return gebaut + ' Rätsel in ' + RB.RAETSEL_STUFEN.length + ' Stufen nachgerechnet, ' + RT.raetselAufnahmen().length + ' Aufnahmen';
+})();
 
 // Service Worker: sw.js läuft in einer nachgebauten Umgebung, Speicher, Netz und Uhr sind Attrappen. Die Uhr
 // springt zum nächsten Termin (ein Abruf ist fertig, eine Pause oder eine Frist um), sobald sonst nichts mehr
@@ -767,6 +932,7 @@ const a = R.russischAufnahmen();
 console.log(`${R.BUCHSTABEN.length} Buchstaben, ${R.WOERTER.filter(w => !w.merk).length} Wörter (+${R.WOERTER.filter(w => w.merk).length} Merkwörter), ` +
   `${R.SAETZE.length} Sätze, ${R.ZAUBERWOERTER.length} Zauberwörter, ${a.length} Aufnahmen.`);
 console.log(`Uhr: ${U.UHR_STATIONEN.length} Stationen, ${worte.size} Zeiten in Worten, ${U.UHR_SZENEN.length} Geschichten, ${U.uhrAufnahmen().length} Aufnahmen.`);
+console.log('Bilderrätsel: ' + raetselStand + '.');
 if (swStand) console.log('Service Worker: ' + swStand + '.');
 if (fehler.length) {
   console.error(fehler.length + ' Fehler:\n  ' + fehler.join('\n  '));
