@@ -469,9 +469,9 @@ async function swPruefen() {
   if (!(FRIST >= 10000 && FRIST <= SCHUB - 2000)) melde('FRIST ist ' + FRIST + ' ms, nicht 10 s bis SCHUB − 2 s');
   if (!(NACHSEHEN >= 60000 && NACHSEHEN <= 3600000)) melde('NACHSEHEN ist ' + NACHSEHEN + ' ms, nicht eine Minute bis eine Stunde');
   // Er lädt genau die Aufnahmen vor, die es gibt: keine fehlt, keine zu viel. Die Liste dafür entsteht wie in
-  // make-audio.mjs, aber aus den einzelnen Listen (Capys Sätze, die des Lamas, die der Uhr), nicht aus sw.js.
+  // make-audio.mjs, aber aus den einzelnen Listen (Capys Sätze, die des Lamas, der Uhr und der Rätsel), nicht aus sw.js.
   const soll = new Set([...TX.alleSaetze().map(x => TX.kennung(x.s)), ...R.russischAufnahmen().map(x => x.datei),
-    ...U.uhrAufnahmen().map(x => x.datei)].map(d => 'audio/' + d + '.mp3'));
+    ...U.uhrAufnahmen().map(x => x.datei), ...RT.raetselAufnahmen().map(x => x.datei)].map(d => 'audio/' + d + '.mp3'));
   const ohne = [...soll].filter(f => !AUDIO.includes(f));
   const zuViel = AUDIO.filter(f => !soll.has(f));
   if (ohne.length) melde('sw.js lädt ' + ohne.length + ' der ' + soll.size + ' Aufnahmen nicht vor, zuerst ' + ohne[0]);
