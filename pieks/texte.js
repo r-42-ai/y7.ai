@@ -124,6 +124,14 @@ const TEXTE = {
     'Auf zu den Dreisätzen! Überleg immer zuerst: Gibt mehr auch mehr, oder gibt mehr weniger?',
     'Dreisätze, super! Damit rechnen sogar die Händler auf dem Markt.',
   ],
+  thema_raetsel: [
+    'Bilderrätsel! Jedes Bild ist eine Zahl. Gleiche Bilder, gleiche Zahl.',
+    'Rätselzeit! Such zuerst die Zeile, mit der du anfangen kannst.',
+    'Bilderrätsel! Die hier sind richtig knifflig. Ich bin gespannt.',
+    'Auf zu den Bilderrätseln! Denk an Punkt vor Strich.',
+  ],
+  // Beim ersten Bilderrätsel: wozu die Kästchen unter der Frage da sind
+  rz_kaestchen: ['Unten kannst du für jedes Bild aufschreiben, welche Zahl es ist. Tipp auf ein Kästchen!'],
   thema_mix: [
     'Der Wald-Mix! Brüche, Liter und Dreisätze, alles durcheinander.',
     'Gemischt? Mutig! Ich bin gespannt, was kommt.',
@@ -248,6 +256,41 @@ const TEXTE = {
     'Ich verrate dir noch einen Schritt.',
   ],
   tipp_genug: ['Mehr verrate ich nicht! Den Rest schaffst du.', 'Jetzt bist du dran!'],
+
+  /* ---------- Bilderrätsel (raetsel.js) ---------- */
+  // Der Tipp zeigt, wo es weitergeht: eine Zeile, zwei oder drei, die zusammengehören
+  rz_tipp_zeile: [
+    'Schau dir die leuchtende Zeile an. Dort ist nur ein Bild unbekannt.',
+    'In der leuchtenden Zeile fehlt dir nur noch ein Bild.',
+  ],
+  rz_tipp_paar: [
+    'Die zwei leuchtenden Zeilen gehören zusammen. Vergleiche sie: Was ist anders?',
+    'Zwei Zeilen, zwei unbekannte Bilder. Rechne die leuchtenden Zeilen miteinander!',
+  ],
+  rz_tipp_dreieck: [
+    'Die drei leuchtenden Zeilen gehören zusammen. Zähl sie einmal alle zusammen!',
+    'Drei Zeilen, drei unbekannte Bilder. Ein Trick: Zähl alle drei Zeilen zusammen.',
+  ],
+  // Beim zweiten Tipp an derselben Stelle schreibt Pieks die Zahl ins Kästchen
+  rz_tipp_wert: [
+    'Schau, so findest du die Zahl. Ich habe sie dir unten aufgeschrieben.',
+    'Hier ist der Schritt dazu. Die Zahl steht jetzt in deinem Kästchen.',
+  ],
+  rz_tipp_frage: [
+    'Jetzt kennst du alle Bilder! Rechne die letzte Zeile aus, Punkt vor Strich.',
+    'Alle Bilder geknackt! Jetzt nur noch die Frage. Mal und Geteilt kommen zuerst.',
+  ],
+  rz_tipp_klammer: ['Jetzt kennst du alle Bilder! Rechne zuerst die Klammer, dann Punkt vor Strich.'],
+  // Der Tipp sieht in die Kästchen
+  rz_notiz_richtig: ['Was du aufgeschrieben hast, stimmt!', 'Deine Zahlen stimmen, gut gemacht!'],
+  rz_notiz_falsch: [
+    'Eine deiner Zahlen stimmt noch nicht. Die leuchtende Zeile hilft dir.',
+    'Das orange Kästchen stimmt noch nicht. Schau dir die leuchtende Zeile an.',
+  ],
+  rz_notiz_falsch_mehr: ['Die orangen Zahlen stimmen noch nicht. Fang bei der leuchtenden Zeile an!'],
+  // Eine falsche Antwort, die verrät, was passiert ist
+  rz_klammer: ['Fast! Was in der Klammer steht, rechnest du zuerst.', 'Achtung, Klammer! Die kommt noch vor Punkt vor Strich.'],
+  rz_punkt: ['Fast! Denk an Punkt vor Strich: Mal und Geteilt kommen zuerst.', 'Hoppla, von links nach rechts geht hier nicht. Punkt vor Strich!'],
   loesung: [
     'Schau, so geht\'s. Tippe die Lösung ein!',
     'Hier ist der Lösungsweg. Rechne mit und tippe das Ergebnis ein.',
@@ -982,7 +1025,7 @@ const stimmeVon = c => {
 
 // Listen, die jubeln und loben (lebhaft); der Rest erklärt und darf ruhiger sein
 const LEBHAFT = ['aufwachen', 'gruss_morgen', 'gruss_tag', 'gruss_abend', 'gruss_nacht', 'gruss_wieder', 'gruss_serie', 'gruss_winter',
-  'thema_brueche', 'thema_volumen', 'thema_dreisatz', 'thema_mix', 'start_schwer', 'neue_aufgabe',
+  'thema_brueche', 'thema_volumen', 'thema_dreisatz', 'thema_raetsel', 'thema_mix', 'start_schwer', 'neue_aufgabe', 'rz_notiz_richtig',
   'richtig', 'richtig_nachfehler', 'richtig_schwer', 'richtig_nachloesung', 'tagesziel', 'rang_vor', 'erfolg_vor',
   'album_neu', 'fakten_voll', 'kaufen', 'kitzeln', 'einrollen', 'ausrollen', 'stimme_an', 'garderobe_auf', 'erfolge_auf'];
 

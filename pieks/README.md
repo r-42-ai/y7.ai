@@ -3,8 +3,8 @@
 URL: https://y7.ai/pieks/ (seit November 2026; vorher https://42.ai/pieks/, davor
 https://42.ai/nea/. Der Fortschritt auf 42.ai wurde nicht übernommen.)
 
-Drei Freunde auf einer Lichtung: **Pieks**, der freche Igel, übt mit Nea Brüche, Volumen
-und Dreisätze. Seine Freundin **Pirouette**, ein Eichhörnchen aus Frankreich, bringt ihr
+Drei Freunde auf einer Lichtung: **Pieks**, der freche Igel, übt mit Nea Brüche, Volumen,
+Dreisätze und Bilderrätsel. Seine Freundin **Pirouette**, ein Eichhörnchen aus Frankreich, bringt ihr
 die 210 Französisch-Vokabeln aus dem Schulbuch bei (Unité 1 bis 4). Sein Freund
 **Percik** («Spritzer»), ein Zwergotter aus einem Reisfeld auf Java, bringt ihr 223 Wörter
 Indonesisch bei (Pelajaran 1 bis 6). Alle drei sprechen mit aufgenommenen Stimmen
@@ -27,7 +27,8 @@ leitete `/fr/` noch hierher weiter, seither ist es gelöscht.
 - Tippt Nea während eines ersten Treffens irgendwo hin, steht die Figur samt Karte sofort
   da. Hat Nea die Vorstellung so verpasst, kommt sie kurz zu Beginn der ersten Runde.
 - **Lichtung** (Startseite): Französisch, Indonesisch oder ein Mathe-Thema wählen (Brüche,
-  Volumen, Dreisätze, Wald-Mix; pro Thema die Stufe Einfach / Mittel / Schwer). Von hier
+  Volumen, Dreisätze, Bilderrätsel, Wald-Mix; pro Thema die Stufe Einfach / Mittel /
+  Schwer). Der Wald-Mix mischt Brüche, Volumen und Dreisätze, ohne die Rätsel. Von hier
   aus geht's auch ins Album, in die Garderobe, zu den Erfolgen und in den Elternbereich.
   Zu dritt sind die Figuren etwas kleiner; auf dem Handy stehen sie in einer Reihe, die
   Blase darunter. Die beiden Sprach-Karten stehen nebeneinander, auf dem Handy
@@ -36,6 +37,28 @@ leitete `/fr/` noch hierher weiter, seither ist es gelöscht.
   Tablet-Tastatur geht nie auf). Bei Brüchen wechselt die Taste «Nenner» nach unten.
   Mit dem Haus oben links geht's jederzeit zurück zur Lichtung, mit dem Themen-Knopf
   daneben wechselt man Stufe oder Thema mitten in der Runde, oder in einen Sprachkurs.
+- **Bilderrätsel** (seit 22.12.2026): dasselbe Spiel wie Yunas Rätsel bei Capy, nur viel
+  schwerer. Jedes Bild ist eine Zahl, gleiche Bilder dieselbe Zahl; ein paar Zeilen
+  verraten die Zahlen, die letzte fragt. Die Zeilen stehen immer durcheinander.
+  - Einfach: drei Bilder bis 20, Zahlen bis 200, Plus, Minus, Mal, Gruppen (mehrere
+    gleiche Bilder in einem Körbchen), Punkt vor Strich in der Frage.
+  - Mittel: vier Bilder bis 30, Zahlen bis 500, dazu Geteilt, Quadrate und ein «Paar»:
+    zwei Zeilen mit denselben zwei unbekannten Bildern (🍄 + 🫐 = 30, 🍄 − 🫐 = 6), keine
+    verrät allein etwas. Die Frage hat vier Bilder.
+  - Schwer: vier oder fünf Bilder bis 60, Zahlen bis 1000, ein «Dreieck» (drei Zeilen,
+    drei unbekannte Bilder, je zwei in einer Zeile) oder ein Paar, und eine Klammer in
+    der Frage.
+  - Unter der Frage ein Kästchen je Bild: Nea schreibt hinein, was sie herausgefunden
+    hat (antippen, Ziffern; ✓ oder das Antwortfeld führt zurück zur Antwort).
+  - Der Tipp sieht zuerst in die Kästchen: Richtige Zahlen werden grün und bleiben,
+    falsche orange, und die Zeile, aus der man die Zahl findet, leuchtet. Sonst zeigt er,
+    welche Zeile(n) als Nächstes dran sind, beim zweiten Mal den Schritt im Lösungsweg mit
+    der Zahl im Kästchen, am Schluss einen Satz zur Frage. Das Ergebnis verrät er nie.
+    Jeder Tipp kostet einen Apfel wie sonst; Lösung, Serie und Tagesziel wie bei den
+    Brüchen. Eine falsche Antwort, die von links gerechnet oder ohne Klammer gerechnet
+    ist, erkennt Pieks und sagt es.
+  - Jedes Rätsel hat genau eine Lösung in ganzen Zahlen: `pruefe.mjs` (Prüfung 23) baut
+    1800 und probiert einen Teil davon zusätzlich ganz durch.
 - **Französisch-Runde** (fünf bis sieben Minuten): Beim ersten Start fragt Pirouette,
   bei welcher Unité die Klasse gerade ist. Eine Runde hat höchstens 14 Aufgaben: zuerst
   Wiederholungen, dann höchstens vier neue Wörter, eines nach dem anderen. Was daneben
@@ -252,6 +275,8 @@ Französisch und Indonesisch zusammen.
 - `index.html` Aufbau und Landschaft · `stil.css` Aussehen · `app.js` Ablauf, Stimme,
   Äpfel, Fenster, und wer da ist (`FIGUREN`, `KURSE`)
 - `aufgaben.js` alle Mathe-Aufgaben (über 400 Vorlagen, mit Zufallszahlen)
+- `raetsel-bau.js` baut und prüft die Bilderrätsel (läuft auch in Node) · `raetsel.js`
+  zeigt sie, mit Kästchen und Tipp · `raetsel.css` ihr Aussehen
 - `texte.js` alles, was Pieks sagt, Besucher, Garderobe, Ränge, Erfolge, die Namen der
   Lehrer und wie ihre Aufnahmen heissen
 - `fakten.js` der Faktenkatalog · `grafik.js` Pieks und alle Tiere als SVG
@@ -442,13 +467,14 @@ Gesprochen wird nur Aufgenommenes. `make-audio.mjs` kennt drei Stimmen:
   Gefunden hat das ein Vergleich jeder Zahl mit den anderen neuen Aufnahmen, die dieselben
   Wörter haben: gleiche Stimme, gleiches Tempo, also klingt dasselbe Wort überall gleich,
   und ein Wort, das seinen Geschwistern nicht gleicht, fällt auf.
-- Zusammen sind das 3638 Aufnahmen: 1176 von Pieks, 855 von Pirouette (310 Stücke und 545
+- Zusammen sind das 3663 Aufnahmen: 1201 von Pieks, 855 von Pirouette (310 Stücke und 545
   Vokabeln: 209 + 78 + 258) und 1607 von Percik (343 Stücke und 1264 Vokabeln und Zahlen:
   223 + 2 + 55 + 984). Bis Percik dazukam, waren es 1776; mit ihm kamen 52 Sätze von Pieks
   dazu (was er im Indonesisch sagt und die Namen der neuen Erfolge), im Dezember 2026 noch
   196 (194 Fakten zu den Besuchern und zwei Sätze, wenn alle gesammelt sind), dann 151 mit
   dem Zählen (7 Sätze von Pieks, 51 Stücke von Percik, 93 Zahlwörter) und die 891 Zahlen
-  über hundert, die bis dahin aus zwei Stücken zusammengesetzt waren.
+  über hundert, die bis dahin aus zwei Stücken zusammengesetzt waren. Mit den
+  Bilderrätseln kamen 25 Sätze von Pieks dazu.
 
 Ablauf:
 1. Texte ergänzen: `texte.js`, `fakten.js`, `franz-texte.js`, `indo-texte.js`,

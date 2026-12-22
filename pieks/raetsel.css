@@ -1,0 +1,86 @@
+/* =====================================================================
+   Bilderrätsel (raetsel.js): die Zeilen mit Bildern in der Karte, die
+   Frage in der Rechnung und darunter ein Kästchen je Bild.
+   ===================================================================== */
+.rz-titel { margin: 0 0 8px; text-align: center; font-size: .72em; font-weight: 800; color: var(--soft); }
+.rz-zeilen { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.rz-zeile {
+  display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px .32em;
+  padding: 3px 14px; border-radius: 16px;
+  font-size: clamp(22px, 1vw + 1.6vh, 32px); font-weight: 800; line-height: 1.1;
+  transition: background-color .2s, box-shadow .2s;
+}
+.rz-ausdruck { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px .32em; }
+.rz-term { display: inline-flex; align-items: center; }
+.rz-bild { width: 1.42em; height: 1.42em; flex: none; }
+/* Eine Gruppe: mehrere gleiche Bilder in einem Körbchen, sie zählt so oft, wie Bilder drin sind */
+.rz-gruppe { padding: .06em .2em; border-radius: .45em; background: #F3E6CF; box-shadow: inset 0 0 0 2px #E2CBA4; }
+.rz-gruppe .rz-bild { width: 1.1em; height: 1.1em; margin: 0 -.1em; }
+.rz-op { color: var(--soft); font-weight: 700; }
+.rz-kl { color: #9A4B12; font-weight: 700; font-size: 1.2em; margin: 0 -.05em; }
+.rz-erg { min-width: 1.7em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.rz-zeile.leuchtet { background: #FFF1B8; box-shadow: 0 0 0 3px var(--sel); animation: rz-leuchten 1.1s ease-in-out 2; }
+@keyframes rz-leuchten { 50% { box-shadow: 0 0 0 8px rgba(255, 194, 31, .35); } }
+
+/* Die Frage in der Rechnung: kleinere Bilder, die Zeile darf umbrechen */
+.rechnung .rz-ausdruck { gap: .1em .22em; }
+.rechnung .rz-bild { width: 1.15em; height: 1.15em; }
+.rechnung .rz-gruppe .rz-bild { width: .9em; height: .9em; }
+
+/* Die Kästchen */
+.rz-notizen {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px;
+  width: fit-content; max-width: 100%; margin: 12px auto 2px; padding: 8px 14px;
+  border-radius: 20px; background: #FFF3D1;
+}
+.rz-notizen[hidden] { display: none; }
+.rz-stift { width: 30px; height: 30px; flex: none; }
+.rz-notiz {
+  position: relative; display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 7px; border: 0; border-radius: 14px; background: #fff;
+  font: inherit; font-size: 24px; font-weight: 800; color: var(--blue);
+  box-shadow: 0 2px 0 var(--card-edge); cursor: pointer;
+}
+.rz-notiz .rz-bild { width: 32px; height: 32px; }
+.rz-ngleich { color: var(--soft); }
+.rz-nfeld {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.9em; height: 1.4em; padding: 0 .15em; border-radius: .3em;
+  border: 2.5px dashed #D9BE92; background: #fff; font-variant-numeric: tabular-nums;
+}
+.rz-nfeld .caret { display: none; width: 3px; height: .78em; margin-left: 2px; border-radius: 2px; background: currentColor; animation: blink 1s steps(1) infinite; }
+.rz-nfeld .wert:empty + .caret { margin-left: 0; }
+.rz-notiz.sel .rz-nfeld { border: 2.5px solid var(--sel); background: #FFFCEB; box-shadow: 0 0 0 4px rgba(255, 194, 31, .28); }
+.rz-notiz.sel .caret { display: inline-block; }
+.rz-notiz.falsch .rz-nfeld { border: 2.5px solid var(--orange); background: #FFE9CF; color: var(--orange-d); }
+.rz-notiz.sicher .rz-nfeld { border: 2.5px solid #7CCB6A; background: #E9F9E2; color: #2C7A27; }
+.rz-notiz.sicher { cursor: default; }
+.rz-notiz.sicher::after {
+  content: '✓'; position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--green); color: #fff; font-size: 13px; line-height: 1;
+}
+.rz-notiz.pop { animation: pop .45s ease-out; }
+.rz-notiz.shake { animation: shake .45s ease-in-out; }
+
+/* Im Lösungsweg: kleine Bilder, die Zeilen mit den Zahlen, die man schon kennt */
+.schritt .rz-bild { width: 1.3em; height: 1.3em; vertical-align: -.35em; }
+.schritt .rz-gruppe .rz-bild { width: 1em; height: 1em; }
+.schritt .math .rz-math { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; white-space: normal; }
+.rz-wegzeile, .rz-wert { display: inline-flex; align-items: center; gap: .22em; white-space: nowrap; }
+.rz-wert { color: #2C7A27; }
+.rz-pfeil { color: var(--soft); }
+.rz-zahl { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 520px) {
+  .rz-zeile { padding: 2px 8px; }
+  .rz-notizen { gap: 6px 8px; padding: 6px 10px; }
+  .rz-stift { display: none; }
+  .rz-notiz { font-size: 20px; padding: 3px 5px; }
+  .rz-notiz .rz-bild { width: 26px; height: 26px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .rz-zeile { font-size: 20px; padding: 1px 10px; }
+  .rz-notizen { margin-top: 6px; padding: 4px 10px; }
+  .rz-notiz { font-size: 19px; }
+  .rz-notiz .rz-bild { width: 24px; height: 24px; }
+}

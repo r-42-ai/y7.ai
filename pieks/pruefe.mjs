@@ -9,7 +9,8 @@
  * Namen, die sich die Skripte im Browser und im Service Worker teilen. 21
  * Perciks Sonderlektion Zählen: Zahlwörter, Planer, Aufgaben, Diagnose und
  * Stand (indo-zahlen.js) und die Namen der Listen, die zaehlen.js ruft. 22 den
- * Service Worker (sw.js in einer Attrappe): Vorladen in Schüben.
+ * Service Worker (sw.js in einer Attrappe): Vorladen in Schüben. 23 Neas
+ * Bilderrätsel (raetsel-bau.js): Hunderte je Stufe, jedes mit genau einer Lösung.
  *
  * Nutzung:
  *   node pieks/pruefe.mjs        Ende 0 = alles stimmt, sonst 1 und eine Liste
@@ -5051,6 +5052,116 @@ pruefung(22, 'Service Worker: Vorladen in Schüben von rund 25 s, ohne offenes E
   const bitten = [...app.matchAll(/^[^/\n]*\.postMessage\('([^']*)'\)/gm)].map(m => m[1]);
   if (bitten.length < 2 || bitten.some(b => b !== 'schub')) melde('app.js bittet mit ' + (bitten.join(', ') || 'nichts') + ' statt zweimal mit «schub»');
   return holbar.length + ' Aufnahmen in ' + schuebe + ' Schüben, ' + erster.length + ' im ersten bei 1 s je Abruf; ein hängender Abruf kostet höchstens ' + haengtHoechstens / 1000 + ' s; die grösste Aufnahme (' + Math.round(bytes(groesste) / 1000) + ' KB) kommt bei ' + TROPFEN / 1024 + ' KB/s in ' + zaehDauer / 1000 + ' s ganz an';
+});
+
+/* ---------- 23 · Bilderrätsel ---------- */
+
+/* Neas Bilderrätsel (raetsel-bau.js baut, raetsel.js zeigt). Gebaut werden Hunderte je Stufe mit festem Anfang:
+   Jede Zeile und die Frage rechnen richtig, alles bleibt ganz und in der Stufe, jedes Rätsel geht Schritt für
+   Schritt und hat genau eine Lösung (bei einem Teil zusätzlich durchprobiert, unabhängig von schritte()), und
+   jede Stufe hält, was sie verspricht. Dazu: Jede Liste, die raetsel.js nennt, steht in TEXTE, jedes Bild im
+   Sprite von index.html, und der Service Worker hat die Dateien. */
+pruefung(23, 'Bilderrätsel: richtig gerechnet, Schritt für Schritt lösbar, genau eine Lösung, jede Stufe wie versprochen, Texte, Bilder, Dateien', melde => {
+  const { RaetselBau: B } = require('./raetsel-bau.js');
+  const zeig = a => a.terme.map((t, i) => (i ? ' ' + a.ops[i - 1] + ' ' : '') + (a.klammer && a.klammer[0] === i ? '(' : '') + (t.n > 1 ? t.n + '·' : '')
+    + 'ABCDE'[t.b] + (a.klammer && a.klammer[1] === i ? ')' : '')).join('');
+  const wie = r => r.werte.join(',') + ' | ' + r.zeilen.map(z => zeig(z.a) + ' = ' + z.r).join(' | ') + ' | ' + zeig(r.frage) + ' = ' + r.antwort;
+  // Unabhängig von schritte(): alle Lösungen bis grenze, Bild für Bild, jede Zeile, sobald ihre Bilder eine Zahl haben
+  const alleLoesungen = (r, grenze) => {
+    const werte = new Array(r.k).fill(0), gefunden = [];
+    const fertigBei = r.zeilen.map(z => Math.max(...z.a.terme.map(t => t.b)));
+    (function setze(b) {
+      if (b === r.k) { gefunden.push(werte.slice()); return; }
+      for (let x = 0; x <= grenze && gefunden.length < 2; x++) {
+        werte[b] = x;
+        if (r.zeilen.every((z, i) => fertigBei[i] !== b || B.rechnen(z.a, werte).wert === z.r)) setze(b + 1);
+      }
+    })(0);
+    return gefunden;
+  };
+  const zufall = zufallAb(2312);
+  const STUFEN = [['easy', 600, 120, 300], ['medium', 600, 30, 200], ['hard', 600, 12, 130]];
+  const hinweis = [];
+  for (const [stufe, anzahl, durchprobiert, grenze] of STUFEN) {
+    const L = B.STUFEN[stufe], arten = {}, groessen = {};
+    let fehler = 0;
+    const falsch = (r, text) => { if (fehler++ < 5) melde(stufe + ': ' + text + ' bei ' + wie(r)); };
+    for (let n = 0; n < anzahl; n++) {
+      const r = B.baue(stufe, zufall);
+      for (const a of r.arten) arten[a] = (arten[a] || 0) + 1;
+      groessen[r.k] = (groessen[r.k] || 0) + 1;
+      if (r.k < 3) falsch(r, 'Ersatzrätsel (nichts gefunden)');
+      if (new Set(r.werte).size !== r.k || r.werte.some(v => v < L.wert[0] || v > L.wert[1] || !Number.isInteger(v))) falsch(r, 'Werte nicht verschieden oder nicht in der Stufe');
+      if (r.zeilen.length !== r.k) falsch(r, r.zeilen.length + ' Zeilen für ' + r.k + ' Bilder');
+      for (const a of [...r.zeilen.map(z => z.a), r.frage]) {
+        const e = B.rechnen(a, r.werte);
+        if (!e.ganz || e.min < 0 || e.max > L.max) falsch(r, zeig(a) + ': unterwegs ' + e.min + ' bis ' + e.max + (e.ganz ? '' : ', nicht ganz'));
+      }
+      for (const z of r.zeilen) if (B.rechnen(z.a, r.werte).wert !== z.r) falsch(r, 'Zeile rechnet nicht: ' + zeig(z.a));
+      if (B.rechnen(r.frage, r.werte).wert !== r.antwort || r.antwort < 1 || r.antwort > L.max) falsch(r, 'Frage rechnet nicht');
+      if (r.frage.terme.length !== L.frage || r.frage.terme.some(t => t.n !== 1)) falsch(r, 'Frage nicht wie in der Stufe');
+      if (B.rechnen(r.frage, r.werte).min < 1) falsch(r, 'Frage mit 0 unterwegs');
+      if (r.zeilen.some(z => B.gleich(z.a, r.frage))) falsch(r, 'Frage schreibt eine Zeile ab');
+      // Punkt vor Strich und Klammer ändern etwas, und die Diagnose erkennt beides, nie die richtige Antwort
+      const links = B.rechnen(r.frage, r.werte, { links: true }).wert;
+      if (links === r.antwort) falsch(r, 'von links gerechnet kommt dasselbe heraus');
+      if (B.diagnose(r, r.antwort) !== null) falsch(r, 'Diagnose für die richtige Antwort');
+      if (!!r.frage.klammer !== !!L.klammer) falsch(r, 'Klammer nicht wie in der Stufe');
+      if (r.frage.klammer) {
+        const ohne = B.rechnen(r.frage, r.werte, { ohneKlammer: true }).wert;
+        if (ohne === r.antwort) falsch(r, 'ohne Klammer kommt dasselbe heraus');
+        if (B.diagnose(r, ohne) !== 'klammer') falsch(r, 'Klammer übersehen, aber Diagnose ' + B.diagnose(r, ohne));
+      } else if (B.diagnose(r, links) !== 'punkt') falsch(r, 'von links gerechnet, aber Diagnose ' + B.diagnose(r, links));
+      // Schritt für Schritt: dieselben Schritte wie beim Bauen, jeder Schritt mit so vielen Zeilen wie neuen Bildern,
+      // jede Zeile darin hat nur Bilder, die man schon kennt oder in diesem Schritt findet, und am Ende die Werte
+      const weg = B.schritte(r);
+      if (!weg || JSON.stringify(weg) !== JSON.stringify(r.schritte)) { falsch(r, 'schritte() anders als beim Bauen'); continue; }
+      const bekannt = new Set();
+      for (const s of weg) {
+        if (s.zeilen.length !== s.bilder.length) falsch(r, 'ein Schritt mit ' + s.zeilen.length + ' Zeilen für ' + s.bilder.length + ' Bilder');
+        for (const i of s.zeilen) if (B.bilderIn(r.zeilen[i].a).some(b => !bekannt.has(b) && !s.bilder.includes(b))) falsch(r, 'Zeile ' + i + ' braucht ein Bild aus einem späteren Schritt');
+        s.bilder.forEach((b, i) => { if (r.werte[b] !== s.werte[i]) falsch(r, 'Schritt findet ' + s.werte[i] + ' statt ' + r.werte[b]); bekannt.add(b); });
+        groessen['schritt' + s.bilder.length] = (groessen['schritt' + s.bilder.length] || 0) + 1;
+      }
+      if (bekannt.size !== r.k) falsch(r, 'nicht alle Bilder gefunden');
+      // Was die Stufe verspricht: Einfach nur einzelne Zeilen, Mittel ein Paar, Schwer ein Dreieck oder ein Paar
+      const groesster = Math.max(...weg.map(s => s.bilder.length));
+      const soll = { easy: [1], medium: [2], hard: [2, 3] }[stufe];
+      if (!soll.includes(groesster)) falsch(r, 'grösster Schritt mit ' + groesster + ' Bildern');
+      if (n < durchprobiert) {
+        const l = alleLoesungen(r, grenze);
+        if (l.length !== 1 || l[0].join() !== r.werte.join()) falsch(r, 'durchprobiert bis ' + grenze + ': ' + l.length + ' Lösungen');
+      }
+    }
+    if (fehler > 5) melde(stufe + ': … und ' + (fehler - 5) + ' weitere');
+    // Jede Stufe zeigt, was sie hat: Mal, Gruppen und Minus überall, Geteilt ab Mittel, Dreiecke und Klammern bei Schwer
+    const muss = { easy: ['×', '−', 'gruppe'], medium: ['×', ':', '−', 'gruppe', 'paar'], hard: ['×', ':', '−', 'gruppe', 'klammer', 'dreieck', 'paar'] }[stufe];
+    for (const a of muss) if (!arten[a]) melde(stufe + ': in ' + anzahl + ' Rätseln nie «' + a + '»');
+    hinweis.push(stufe + ' ' + anzahl + ' (' + durchprobiert + ' durchprobiert bis ' + grenze + ', ' + Object.entries(arten).map(([a, x]) => a + ' ' + x).join(', ') + ')');
+  }
+
+  // Texte: Jede Liste, die raetsel.js nennt, gibt es (die der Diagnose heissen rz_klammer und rz_punkt), dazu
+  // thema_raetsel und rz_kaestchen aus app.js
+  const T = require('./texte.js');
+  const quelle = readFileSync(join(DIR, 'raetsel.js'), 'utf8');
+  const listen = new Set([...quelle.matchAll(/'(rz_[a-z_]+|tipp_genug)'/g)].map(m => m[1]).concat(['rz_klammer', 'rz_punkt', 'thema_raetsel', 'rz_kaestchen']));
+  for (const l of listen) if (!Array.isArray(T.TEXTE[l]) || !T.TEXTE[l].length) melde('TEXTE.' + l + ' fehlt (raetsel.js oder app.js sagt es)');
+  for (const l of Object.keys(T.TEXTE).filter(x => x.startsWith('rz_'))) if (!listen.has(l)) melde('TEXTE.' + l + ' sagt niemand');
+  // Bilder: jedes im Sprite, sieben verschieden, genug für das grösste Rätsel
+  const seite = readFileSync(join(DIR, 'index.html'), 'utf8');
+  const bilder = [...quelle.matchAll(/\{ id: '([^']+)', name: '([^']+)' \}/g)].map(m => m[1]);
+  if (new Set(bilder).size !== bilder.length || bilder.length < 5) melde('raetsel.js: ' + bilder.length + ' Bilder, nicht verschieden oder zu wenige');
+  for (const id of [...bilder, 't-raetsel']) if (!seite.includes('<symbol id="' + id + '"')) melde('index.html: kein Bild ' + id);
+  if (!seite.includes('id="rzNotizen"')) melde('index.html: die Kästchen (#rzNotizen) fehlen');
+  // Dateien: in der Seite und im Service Worker, raetsel-bau.js vor raetsel.js vor app.js
+  const skripte = [...seite.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
+  const [ib, ir, ia] = ['raetsel-bau.js', 'raetsel.js', 'app.js'].map(d => skripte.indexOf(d));
+  if (!(ib >= 0 && ib < ir && ir < ia)) melde('index.html lädt raetsel-bau.js, raetsel.js und app.js nicht in dieser Reihenfolge');
+  if (!seite.includes('href="raetsel.css"')) melde('index.html lädt raetsel.css nicht');
+  const sw = readFileSync(join(DIR, 'sw.js'), 'utf8');
+  for (const d of ['raetsel-bau.js', 'raetsel.js', 'raetsel.css']) if (!sw.includes("'" + d + "'")) melde('sw.js: ' + d + ' fehlt in FILES');
+  hinweis.push(listen.size + ' Listen, ' + bilder.length + ' Bilder');
+  return hinweis.join('; ');
 });
 
 /* ---------- Lauf ---------- */

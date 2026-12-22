@@ -27,7 +27,7 @@ try {
 // andere Stimme), stattdessen CACHE hochzählen: Aufnahmen kommen zuerst aus dem
 // Speicher, ohne neuen CACHE spielten Geräte für immer die alte Fassung. Das wirft
 // alle vorgeladenen Aufnahmen weg; der nächste Start holt sie neu.
-// Stand: Frist fürs Schweigen, Ruhe bei vollem Speicher, 3638 Aufnahmen (Lucy Fennek, Lucie und Kak Ceria)
+// Stand: Bilderrätsel mit Kästchen, 3663 Aufnahmen (Lucy Fennek, Lucie und Kak Ceria)
 const CACHE = 'pieks-v1';
 // Die Seite und alles, was sie lädt, in der Reihenfolge von index.html, ohne den Otter (KURS_FILES). addAll
 // ist ganz oder gar nicht: Fehlt eine dieser Dateien auf dem Server, scheitert die Installation, darum steht
@@ -38,6 +38,7 @@ const FILES = [
   'hoernchen.css',
   'uebungen.css',
   'franz.css',
+  'raetsel.css',
   'aufgaben.js',
   'texte.js',
   'fakten.js',
@@ -48,6 +49,8 @@ const FILES = [
   'hoernchen.js',
   'uebungen.js',
   'franz.js',
+  'raetsel-bau.js',
+  'raetsel.js',
   'app.js',
   'manifest.webmanifest',
   'icon.svg',

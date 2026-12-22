@@ -33,6 +33,8 @@ const THEMEN = {
   brueche: { name: 'Brüche', icon: 't-brueche', info: '+, −, ·, : und Textaufgaben' },
   volumen: { name: 'Volumen', icon: 't-volumen', info: 'ml, cl, dl, l und hl' },
   dreisatz: { name: 'Dreisätze', icon: 't-dreisatz', info: 'direkt und umgekehrt' },
+  // Wie Yunas Rätsel bei Capy, nur viel schwerer (raetsel.js). Nicht im Wald-Mix: Der mischt die drei davor.
+  raetsel: { name: 'Bilderrätsel', icon: 't-raetsel', info: 'Jedes Bild ist eine Zahl' },
   mix: { name: 'Wald-Mix', icon: 't-mix', info: 'alles gemischt' },
 };
 /* =====================================================================
@@ -143,8 +145,8 @@ const stand = laden();
 function laden() {
   const s = {
     aepfel: 0, gesamt: 0,
-    stufe: { brueche: 'easy', volumen: 'easy', dreisatz: 'easy', mix: 'easy' },
-    geloest: { brueche: 0, volumen: 0, dreisatz: 0 },
+    stufe: { brueche: 'easy', volumen: 'easy', dreisatz: 'easy', raetsel: 'easy', mix: 'easy' },
+    geloest: { brueche: 0, volumen: 0, dreisatz: 0, raetsel: 0 },
     schwer: 0, besterLauf: 0,
     besucher: {}, tierFakten: {}, fakten: [], items: [],
   };
@@ -153,6 +155,8 @@ function laden() {
   Object.assign(s, {
     erfolge: {}, ton: true, stimme: true, ziel: 10,
     vorgestellt: false, ersteTraining: false, ersterBesuch: false, zuletzt: 0, zielTage: {},
+    // Pieks hat die Kästchen der Bilderrätsel erklärt (beim ersten Rätsel)
+    rzKaestchen: false,
     nachRichtig: 0,
   });
   try {
@@ -160,7 +164,7 @@ function laden() {
     if (raw && typeof raw === 'object') {
       for (const k of ['aepfel', 'gesamt', 'schwer', 'besterLauf', 'zuletzt', 'nachRichtig']) if (Number.isFinite(raw[k]) && raw[k] >= 0) s[k] = raw[k];
       if ([5, 10, 15, 20, 30].includes(raw.ziel)) s.ziel = raw.ziel;
-      for (const k of ['ton', 'stimme', 'vorgestellt', 'ersteTraining', 'ersterBesuch']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
+      for (const k of ['ton', 'stimme', 'vorgestellt', 'ersteTraining', 'ersterBesuch', 'rzKaestchen']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
       if (raw.stufe) for (const t in s.stufe) if (STUFEN[raw.stufe[t]]) s.stufe[t] = raw.stufe[t];
       if (raw.geloest) for (const t in s.geloest) if (Number.isInteger(raw.geloest[t])) s.geloest[t] = raw.geloest[t];
       if (raw.besucher && typeof raw.besucher === 'object') for (const k in raw.besucher) if (BESUCHER[k]) s.besucher[k] = raw.besucher[k];
@@ -1249,6 +1253,7 @@ function trainingStarten(thema, stufe, still) {
   const teile = [zieh('thema_' + thema)];
   if (stufe === 'hard' && Math.random() < 0.6) teile.push(zieh('start_schwer'));
   if (!stand.ersteTraining) { teile.push(TEXTE.erstes_training[0]); stand.ersteTraining = true; speichern(); }
+  if (thema === 'raetsel' && !stand.rzKaestchen) { teile.push(TEXTE.rz_kaestchen[0]); stand.rzKaestchen = true; speichern(); }
   sagMehr(teile);
 }
 
@@ -1331,7 +1336,7 @@ let neuImAlbum = false;
 const BASIS = { easy: 3, medium: 4, hard: 5 };
 
 function neueAufgabe(ersteDerRunde) {
-  const t = Aufgaben.neue(sitzung.thema, sitzung.stufe);
+  const t = sitzung.thema === 'raetsel' ? Raetsel.aufgabe(sitzung.stufe) : Aufgaben.neue(sitzung.thema, sitzung.stufe);
   sitzung.nr++;
   A = {
     t, thema: sitzung.thema, stufe: sitzung.stufe,
@@ -1347,6 +1352,7 @@ function neueAufgabe(ersteDerRunde) {
   $('aufgabeNr').textContent = 'Aufgabe ' + sitzung.nr;
   notizLeeren();
   aufgabeZeichnen();
+  Raetsel.start();
   belohnungZeigen();
   tastenZeigen();
   wachHalten();
@@ -1399,6 +1405,8 @@ function tastenZeigen() {
 /* ---------- Eingabe ---------- */
 function ziffer(d) {
   if (!A || A.geloest) return;
+  // Ist ein Kästchen des Bilderrätsels gewählt, geht die Ziffer dorthin
+  if (Raetsel.ziffer(d)) return;
   const f = A.felder[A.aktiv], bruch = A.t.answerType === 'fraction';
   if (A.ueber) { A.felder.forEach(x => { x.wert = ''; }); A.ueber = false; $('antwort').classList.remove('falsch'); }
   if (d === '.') {
@@ -1415,6 +1423,7 @@ function ziffer(d) {
 }
 function loeschen() {
   if (!A || A.geloest) return;
+  if (Raetsel.loeschen()) return;
   if (A.ueber) { A.felder.forEach(x => { x.wert = ''; }); A.ueber = false; $('antwort').classList.remove('falsch'); felderZeigen(); return; }
   const f = A.felder[A.aktiv];
   if (!f.wert && A.aktiv === 1) { A.aktiv = 0; tastenZeigen(); felderZeigen(); return; }
@@ -1458,6 +1467,8 @@ function bewerten() {
 // Typische Verwechslungen gezielt ansprechen
 function diagnose(r) {
   const t = A.t, d = t.diag || {};
+  // Im Bilderrätsel gibt es keine Einheit: nur Klammer und Punkt vor Strich
+  if (t.rz) return r.v === undefined ? null : Raetsel.diagnose(r.v);
   if (t.answerType === 'fraction' && r.n) {
     if ((t.kind === 'addDiff' || t.kind === 'addSame') && r.z === d.a + d.b && r.n === d.d1 + d.d2) return 'falsch_nenner_addiert';
     if (t.kind === 'divFrac' && r.z * d.d1 * d.d2 === d.a * d.b * r.n) return 'falsch_kehrwert';
@@ -1471,6 +1482,8 @@ function diagnose(r) {
 }
 function pruefen() {
   if (!A || A.geloest) return;
+  // ✓ mit einem gewählten Kästchen des Bilderrätsels: zurück zur Antwort, ohne zu prüfen
+  if (Raetsel.zurAntwort()) return;
   const r = bewerten();
   const box = $('antwort');
   const hinweis = (name, feldNr) => {
@@ -1513,6 +1526,8 @@ function pruefen() {
 /* ---------- Tipps und Lösungsweg ---------- */
 function tipp() {
   if (!A || A.geloest) return;
+  // Das Bilderrätsel hat seinen eigenen Tipp: zuerst die Kästchen, dann Zeile für Zeile
+  if (A.t.rz) return Raetsel.tipp();
   Ton.tipp();
   const steps = A.t.steps || [];
   if (A.tipps === 0 || (!steps.length && !A.loesungGezeigt)) {
@@ -1575,6 +1590,7 @@ function loesungZeigen() {
   runterZaehler++;
   belohnungZeigen();
   wegZeigen((A.t.steps || []).length, true);
+  Raetsel.alleZeigen();
   A.felder.forEach(x => { x.wert = ''; });
   A.ueber = false;
   A.aktiv = 0;
@@ -1616,6 +1632,7 @@ function geloest() {
   void box.offsetWidth;
   box.classList.add('pop');
   felderZeigen();
+  Raetsel.alleZeigen();
   Ton.richtig();
   stimmung(dockSVG, 'froh', 1600);
   $('loesungBtn').hidden = true;
@@ -2651,7 +2668,7 @@ function elternZeigen() {
     ${fr ? '<p class="klein"><span style="color:var(--green-d)">■</span> Rechnen' + kurse.map(k => ` &nbsp; <span style="color:${k.farbe}">■</span> ${k.name}`).join('') + '</p>' : ''}
     ${verlauf.length ? '<h3>Trefferquote pro Tag</h3>' + verlauf.map(k => { const x = s[k], q = x.attempts ? Math.round(x.correct / x.attempts * 100) : 0;
       return `<div class="verlauf-zeile"><div>${lang(k)} <span class="klein">(${x.total})</span></div><div class="verlauf-balken"><i style="width:${q}%"></i></div><div>${q}%</div></div>`; }).join('') : ''}
-    <p class="klein">Quote = richtige Antworten ÷ alle Prüfversuche. Brüche ${stand.geloest.brueche} · Volumen ${stand.geloest.volumen} · Dreisätze ${stand.geloest.dreisatz} · davon schwer ${stand.schwer} · beste Serie ${stand.besterLauf}${kurse.map((k, i) => ` · ${k.name}: ${zahlen[i].gekannt} kennengelernt, ${zahlen[i].reif} reif`).join('')}</p>
+    <p class="klein">Quote = richtige Antworten ÷ alle Prüfversuche. Brüche ${stand.geloest.brueche} · Volumen ${stand.geloest.volumen} · Dreisätze ${stand.geloest.dreisatz} · Bilderrätsel ${stand.geloest.raetsel} · davon schwer ${stand.schwer} · beste Serie ${stand.besterLauf}${kurse.map((k, i) => ` · ${k.name}: ${zahlen[i].gekannt} kennengelernt, ${zahlen[i].reif} reif`).join('')}</p>
     ${kurse.map(k => k.modul().elternHTML()).join('')}
     <h3>Einstellungen</h3>
     <div class="einstellung"><span>Tagesziel (Aufgaben${fr ? ' oder Wörter' : ''})</span><span class="wahl-knoepfe" data-set="ziel">${[5, 10, 15, 20, 30].map(z => `<button type="button" data-wert="${z}" class="${stand.ziel === z ? 'an' : ''}">${z}</button>`).join('')}</span></div>
@@ -2698,7 +2715,7 @@ function elternZeigen() {
       // bleiben die von Pieks, die an der Statistik hängen (gelöste Aufgaben, Tage in Folge).
       const bleibt = k => ERFOLGE_AUS_STATISTIK.includes(k) || KURS_REIHE.some(id => { const p = KURSE[id].erfolge; return k.startsWith(p) && k !== p + 'partner'; });
       const kursErfolge = Object.fromEntries(Object.entries(stand.erfolge).filter(([k]) => bleibt(k)));
-      const neu = { aepfel: 0, gesamt: 0, geloest: { brueche: 0, volumen: 0, dreisatz: 0 }, schwer: 0, besterLauf: 0, besucher: {}, tierFakten: {}, fakten: [], items: [] };
+      const neu = { aepfel: 0, gesamt: 0, geloest: { brueche: 0, volumen: 0, dreisatz: 0, raetsel: 0 }, schwer: 0, besterLauf: 0, besucher: {}, tierFakten: {}, fakten: [], items: [] };
       for (const f of Object.values(FIGUREN)) neu[f.an] = leeresOutfit();
       Object.assign(stand, neu, { erfolge: kursErfolge, zielTage: {}, nachRichtig: 0 });
       speichern();
@@ -2850,7 +2867,8 @@ $('pad').addEventListener('click', e => {
 });
 $('rechnung').addEventListener('click', e => {
   const f = e.target.closest('.feld');
-  if (f && A && A.t.answerType === 'fraction') feldWechseln(+f.dataset.i);
+  if (f && A && A.t.rz) Raetsel.feldWaehlen('a');
+  else if (f && A && A.t.answerType === 'fraction') feldWechseln(+f.dataset.i);
 });
 $('weiterBtn').addEventListener('click', weiter);
 $('tippBtn').addEventListener('click', tipp);
