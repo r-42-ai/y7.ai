@@ -31,9 +31,19 @@ Rätsel aus einem Thema, gezeichnet wie der Rest des Spiels.
 - **Falsch**: Beim ersten Mal sagt Capy, was wohl los ist (Gruppe wie ein Bild gezählt, von
   links gerechnet statt zuerst Mal, Plus statt Minus) oder lässt die Zeile leuchten, mit der
   man anfangen kann. Ab dem zweiten Mal kommen Tipps von selbst, beim dritten Mal Zahlen.
-- **Tipp** (Glühbirne): zuerst die Zeile mit «?» für das gesuchte Bild («Schau mal: ? + ? =
+- **Kästchen**: Unter dem Rätsel hat jedes Bild ein Kästchen (Stift, Bild = __), dort schreibt
+  Yuna auf, wie viel das Bild ist. Ein Tipp auf ein Kästchen, und die Zahlentasten schreiben
+  dorthin; ✓ oder ein Tipp auf die Antwort geht zurück zur Antwort. In einem vollen Kästchen
+  ersetzt die nächste Ziffer die alte Zahl. Die Zahlen stehen nur im Kästchen, nicht an den
+  Bildern. Beim ersten Rätsel erklärt Capy es einmal.
+- **Tipp** (Glühbirne): Zuerst schaut Capy die Kästchen an. Richtige werden grün mit Häkchen
+  und bleiben so («Was du aufgeschrieben hast, stimmt!», dann der nächste Tipp). Ist eine Zahl
+  falsch, wird ihr Kästchen orange und die Zeile leuchtet, aus der sie folgt («Diese Zahl stimmt
+  noch nicht. Die leuchtende Zeile hilft dir.»). Leere Kästchen sind kein Fehler; eine falsche
+  Zahl zeigt Capy einmal, steht sie beim nächsten Tipp noch da, geht es weiter wie sonst.
+  Dann: die Zeile mit «?» für das nächste Bild, das noch nicht grün ist («Schau mal: ? + ? =
   10»), dann bekommt das Bild seine Zahl («5 + 5 = 10»), Bild für Bild; am Ende die Frage
-  («Rechne: 5 + 4»).
+  («Rechne: 5 + 4»). Ab dem zweiten Fehlversuch kommen diese Tipps von selbst, mit den Kästchen.
 - Jedes Rätsel bringt eine Mandarine, wie eine Pyramide.
 
 Die Rätsel baut `raetsel-bau.js`, ohne Browser. Jedes Rätsel hat genau eine Lösung in ganzen

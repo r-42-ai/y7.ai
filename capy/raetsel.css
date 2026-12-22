@@ -126,7 +126,13 @@ body.raetsel-offen .app { opacity: 0; pointer-events: none; }
 
 /* Mitte: Rätsel und Tasten (hochkant untereinander) */
 .rz-mitte { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-.rz-platz { flex: 1; min-height: 120px; display: grid; place-items: center; overflow: hidden; }
+.rz-platz {
+  flex: 1;
+  min-height: 120px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: clamp(8px, 1.8vmin, 16px);
+  overflow: hidden;
+}
 .rz-tasten { flex: none; display: grid; }
 .rz-tasten > * { grid-area: 1 / 1; }
 .rz-weiter {
@@ -289,6 +295,101 @@ body.raetsel-offen .app { opacity: 0; pointer-events: none; }
 }
 .rz-wert.neu { animation: popin .45s cubic-bezier(.3, 1.5, .5, 1) both; }
 
+/* ---------- Yunas Zettel: je Bild ein Platz für seine Zahl, unter dem Rätsel ----------
+   Eigene Grösse (--rz-n), damit sie auch bei kleinen Bildern gut zu treffen sind; raetsel.js
+   macht sie so klein wie nötig für eine Reihe (kaestchenEinpassen) und zieht ihren Platz ab,
+   bevor es die Bilder einpasst. Leer: gestrichelt wie die Antwort ·
+   gewählt (.sel): gelb, dorthin schreiben die Tasten · .sicher: grün mit Häkchen, bleibt so ·
+   .falsch: orange, bis Yuna die Zahl ändert. */
+.rz-notizen {
+  --rz-n: clamp(48px, 7.6vmin, 64px);
+  flex: none;
+  max-width: 100%;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: calc(var(--rz-n) * 0.16);
+  padding: calc(var(--rz-n) * 0.12) calc(var(--rz-n) * 0.2);
+  border-radius: calc(var(--rz-n) * 0.36);
+  background: #FFF3D1;
+  box-shadow: inset 0 0 0 2px #F2DFA6;
+}
+.rz-notizen:empty { display: none; }
+.rz-stift { flex: none; width: calc(var(--rz-n) * 0.6); height: calc(var(--rz-n) * 0.6); }
+.rz-notiz {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  margin: 0;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  flex: none;
+  display: flex; align-items: center;
+  gap: calc(var(--rz-n) * 0.04);
+  padding: calc(var(--rz-n) * 0.08) calc(var(--rz-n) * 0.1);
+  border-radius: calc(var(--rz-n) * 0.28);
+  background: #fff;
+  box-shadow: 0 3px 0 #E6D9BC;
+}
+.rz-nbild { flex: none; width: calc(var(--rz-n) * 0.72); height: calc(var(--rz-n) * 0.72); }
+.rz-nbild svg { width: 100%; height: 100%; overflow: visible; }
+.rz-ngleich { flex: none; width: calc(var(--rz-n) * 0.3); text-align: center; font-size: calc(var(--rz-n) * 0.44); font-weight: 800; line-height: 1; color: var(--soft); }
+.rz-nfeld {
+  position: relative;
+  flex: none;
+  min-width: calc(var(--rz-n) * 0.94);
+  height: calc(var(--rz-n) * 0.82);
+  padding: 0 calc(var(--rz-n) * 0.1);
+  border-radius: calc(var(--rz-n) * 0.2);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: calc(var(--rz-n) * 0.48);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #2D6E8E;
+  background: var(--hole);
+  border: 3px dashed var(--hole-edge);
+}
+.rz-nfeld::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: calc(var(--rz-n) * 0.26);
+  pointer-events: none;
+  opacity: 0;
+}
+.rz-notiz.sel .rz-nfeld { background: #FFFDF0; border: 3px solid var(--sel); }
+.rz-notiz.sel .rz-nfeld::after { opacity: 1; border: 4px solid rgba(255, 194, 31, 0.55); animation: glow 1.3s ease-in-out infinite; }
+.rz-notiz.falsch .rz-nfeld { background: #FFE9CF; border: 3px solid var(--orange); color: #B85A00; }
+.rz-notiz.falsch.sel .rz-nfeld { border-color: var(--sel); }
+.rz-notiz.sicher { cursor: default; }
+.rz-notiz.sicher .rz-nfeld {
+  border: none;
+  background: linear-gradient(180deg, var(--leaf) 0%, var(--leaf-2) 100%);
+  color: var(--leaf-ink);
+  box-shadow: inset 0 -3px 0 var(--leaf-edge);
+}
+/* Häkchen oben rechts: diese Zahl stimmt */
+.rz-notiz.sicher .rz-nfeld::after {
+  content: "✓";
+  inset: auto;
+  top: calc(var(--rz-n) * -0.16);
+  right: calc(var(--rz-n) * -0.16);
+  width: calc(var(--rz-n) * 0.36);
+  height: calc(var(--rz-n) * 0.36);
+  border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--green);
+  color: #fff;
+  font-size: calc(var(--rz-n) * 0.22);
+  box-shadow: 0 0 0 2px #fff;
+  opacity: 1;
+  animation: none;
+}
+.rz-notiz.pop { animation: pop .45s ease-out; }
+.rz-notiz.shake { animation: shake .45s ease-in-out; }
+
 /* ---------- Querformat: Capy links, gross, Blase und Glühbirne darunter ---------- */
 @media (orientation: landscape) and (min-width: 700px) {
   .rz-haupt { grid-template-columns: clamp(200px, 23vw, 290px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 16px; }
@@ -322,7 +423,8 @@ body.raetsel-offen .app { opacity: 0; pointer-events: none; }
   .rz-stufe .sw-knopf { height: 38px; padding: 0 10px; font-size: 15px; }
   .rz-stufe-mitte .num { min-width: 32px; height: 32px; font-size: 17px; }
   .rz-mitte { flex-direction: row; align-items: stretch; gap: 10px; }
-  .rz-platz { min-height: 0; }
+  .rz-platz { min-height: 0; gap: 6px; }
+  .rz-notizen { padding: 4px 10px; }
   .rz-tasten { width: clamp(150px, 24vw, 240px); align-self: stretch; grid-template-rows: minmax(0, 1fr); }
   .rz-tasten .pad {
     grid-template-columns: repeat(3, minmax(0, 1fr));

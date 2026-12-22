@@ -65,6 +65,8 @@ const RAETSEL_TEXTE = {
   start_gruppe: ['Schau genau hin: Manchmal sind mehrere Bilder zusammen!'],
   start_punkt: ['Achtung: Mal rechnest du immer zuerst, dann Plus und Minus!'],
   start_gemischt: ['Diesmal stehen die Zeilen durcheinander. Wo fängst du an?'],
+  // Zum ersten Mal die Kästchen unter dem Rätsel
+  start_notiz: ['Unten kannst du aufschreiben, wie viel jedes Bild ist. Tipp auf ein Kästchen!'],
 
   // Falsch: davon leuchtet eine Zeile, bei der man anfangen kann
   falsch: [
@@ -88,6 +90,14 @@ const RAETSEL_TEXTE = {
   rechne: ['Rechne:'],
   // Nach dem dritten Fehlversuch steht die Lösung da: «5 + 4 = 9. Tippe es ein!»
   loesung_nach: ['Tippe es ein!', 'Tipp das ein!'],
+  // Glühbirne und Yunas Kästchen unter dem Rätsel (je Bild ein Platz für seine Zahl).
+  // Alles, was sie aufgeschrieben hat, stimmt: davor ein Lob, dann kommt der nächste Tipp
+  notiz_richtig: ['Was du aufgeschrieben hast, stimmt!', 'Stimmt, gut aufgeschrieben!'],
+  // Eine Zahl stimmt nicht: Ihr Kästchen wird orange, die Zeile, aus der die Zahl folgt, leuchtet
+  notiz_falsch: ['Diese Zahl stimmt noch nicht. Die leuchtende Zeile hilft dir.',
+    'Hier stimmt etwas noch nicht. Schau dir die leuchtende Zeile an.'],
+  // Mehrere stimmen nicht
+  notiz_falsch_mehr: ['Die orangen Zahlen stimmen noch nicht. Fang bei der leuchtenden Zeile an!'],
   // Lange nichts getippt
   warten: ['Brauchst du Hilfe? Tipp auf die Glühbirne!', 'Schau, wo nur ein Bild ist, das du noch nicht kennst.'],
 
@@ -102,7 +112,7 @@ const RAETSEL_TEXTE = {
 // Ein Bild, dessen Zahl noch fehlt, in einer gesprochenen Rechnung: «fünf plus wie viel gibt neun»
 const RZ_WIEVIEL = 'wie viel';
 // Was davon jubelt (für make-audio.mjs, wie LEBHAFT in texte.js)
-const RAETSEL_LEBHAFT = ['willkommen', 'start', 'fertig', 'fertig_perfekt'];
+const RAETSEL_LEBHAFT = ['willkommen', 'start', 'fertig', 'fertig_perfekt', 'notiz_richtig'];
 
 /* =====================================================================
    AUFNAHMEN: alles, was die Rätsel-Ecke abspielen kann, mit Capys Stimme

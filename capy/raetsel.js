@@ -16,6 +16,11 @@
    eine Stufe höher), und Yuna kann sie jederzeit selbst umstellen:
    «leichter» und «schwerer» über dem Rätsel wirken sofort.
    Jedes gelöste Rätsel bringt eine Mandarine.
+
+   Unter dem Rätsel hat jedes Bild einen Zettel (Stift, Bild = __): Dort
+   schreibt Yuna auf, wie viel sie für das Bild herausgefunden hat. Die
+   Glühbirne schaut zuerst ihre Zahlen an: Richtige werden grün und bleiben,
+   eine falsche wird orange, und die Zeile, aus der die Zahl folgt, leuchtet.
    ===================================================================== */
 (() => {
   if (typeof RAETSEL_STUFEN === 'undefined' || typeof RAETSEL_TEXTE === 'undefined' || typeof Stimme === 'undefined') return;
@@ -109,6 +114,8 @@
     mandarine: '<svg viewBox="0 0 40 40" aria-hidden="true"><use href="#mandarine"/></svg>',
     minus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12 H19" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg>',
     plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12 H19 M12 5 V19" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg>',
+    // Der Stift vor Yunas Zetteln
+    stift: '<svg viewBox="0 0 32 32" aria-hidden="true" class="rz-stift"><g transform="rotate(40 16 16)"><rect x="12" y="1.5" width="8" height="5.5" rx="2.2" fill="#F59E95"/><rect x="12" y="6.5" width="8" height="2.6" fill="#C9C2B4"/><rect x="12" y="9" width="8" height="14" fill="#FFC21F"/><rect x="12" y="9" width="2.6" height="14" fill="#FFD95E"/><path d="M12 23 H20 L16 30.5 Z" fill="#F3D9B1"/><path d="M14.5 27.6 H17.5 L16 30.5 Z" fill="#5A4636"/></g></svg>',
   };
   const CAPY_SVG = `<svg class="capy capy-r" viewBox="0 -10 140 144" aria-hidden="true">
       <g class="bob">
@@ -161,7 +168,10 @@
           <button class="sw-knopf schwerer" type="button" data-aktion="schwerer"><span>schwerer</span>${ICON.plus}</button>
         </div>
         <div class="rz-mitte">
-          <div class="rz-platz" id="rzPlatz"><div class="rz-raetsel" id="rzRaetsel" role="group" aria-label="Rätsel"></div></div>
+          <div class="rz-platz" id="rzPlatz">
+            <div class="rz-raetsel" id="rzRaetsel" role="group" aria-label="Rätsel"></div>
+            <div class="rz-notizen" id="rzNotizen" role="group" aria-label="Deine Zahlen"></div>
+          </div>
           <div class="rz-tasten">
             <div class="pad" id="rzPad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(k => `<button class="key" type="button" data-k="${k}">${k}</button>`).join('')}
               <button class="key back" type="button" data-k="back" aria-label="Löschen">${ICON.back}</button>
@@ -172,7 +182,7 @@
       </div>
     </div>`;
   document.body.appendChild(ecke);
-  const eckeCapy = ecke.querySelector('.capy-r'), raetselEl = $('rzRaetsel'), platzEl = $('rzPlatz'), kartenEl = ecke.querySelector('.rz-karte');
+  const eckeCapy = ecke.querySelector('.capy-r'), raetselEl = $('rzRaetsel'), platzEl = $('rzPlatz'), notizenEl = $('rzNotizen'), kartenEl = ecke.querySelector('.rz-karte');
 
   /* ---------- Sprechen ----------
      Ein Teil ist { html, s: [Aufnahmen] }. Alles geht über Capys Stimme
@@ -274,9 +284,17 @@
   /* =====================================================================
      DAS RÄTSEL
      R: { p (aus rzBaue), bilder (Bild-id je Nummer), getippt, fehler, tipps,
-          gezeigt (so viele Tipp-Schritte aufgedeckt), angedeutet (Schritt, dessen Zeile schon
-          mit «?» gezeigt wurde), offen (Bilder mit Zahl),
-          leuchtet (Zeile oder 'frage'), fertig, bereit }
+          angedeutet (Schritt, dessen Zeile schon mit «?» gezeigt wurde),
+          offen (Bilder, deren Zahl Capy gezeigt hat: sie steht an den Bildern),
+          notiz (was Yuna je Bild aufgeschrieben hat, '' = nichts), feld ('a' = die Antwort, sonst
+          die Nummer des Bildes, dessen Zettel die Tasten füllen), ersetzen (die nächste Ziffer
+          ersetzt die Zahl auf dem Zettel), bestaetigt (Zettel, die die Glühbirne richtig fand),
+          falsch (Bild → die falsche Zahl, die Capy gezeigt hat), leuchtet (Zeile oder 'frage'),
+          fertig, bereit }
+     Ein Schritt aus p.schritte verrät ein Bild; der nächste Tipp gilt dem ersten Schritt, dessen
+     Bild noch nicht sicher ist (offen oder bestaetigt). Seine Zeile enthält nur Bilder aus
+     früheren Schritten, die also schon sicher sind: Ein Tipp verrät nie eine Zahl, die Yuna
+     noch nicht hat.
      ===================================================================== */
   let R = null, letzteForm = '', letztesThema = '', warteR = 0;
   const THEMEN = Object.keys(RAETSEL_BILDER);
@@ -293,7 +311,8 @@
     const thema = pick(THEMEN.filter(t => t !== letztesThema));
     letztesThema = thema;
     const bilder = shuffle(RAETSEL_BILDER[thema].map(b => b.id)).slice(0, p.k);
-    R = { p, bilder, getippt: '', fehler: 0, tipps: 0, gezeigt: 0, angedeutet: -1, offen: new Set(), leuchtet: null, fertig: false, bereit: false, gewartet: false };
+    R = { p, bilder, getippt: '', fehler: 0, tipps: 0, angedeutet: -1, offen: new Set(), notiz: bilder.map(() => ''), feld: 'a',
+      ersetzen: false, bestaetigt: new Set(), falsch: new Map(), leuchtet: null, fertig: false, bereit: false, gewartet: false };
     ecke.classList.remove('fertig');
     stufeAnzeigen();
     zeichnen(true);
@@ -306,6 +325,10 @@
     if (!rz.begruesst) {
       rz.begruesst = true;
       teile.push(txt(RAETSEL_TEXTE.willkommen[0]), txt(RAETSEL_TEXTE.erste[0]));
+    } else if (!rz.neu.includes('notiz')) {
+      // Die Kästchen unter dem Rätsel: beim ersten Rätsel nach der Begrüssung einmal erklären
+      rz.neu.push('notiz');
+      teile.push(txt(RAETSEL_TEXTE.start_notiz[0]));
     } else if (neues) {
       rz.neu.push(neues);
       teile.push(txt(RAETSEL_TEXTE['start_' + { gruppe: 'gruppe', punkt: 'punkt', '×': 'mal', '−': 'minus' }[neues]][0]));
@@ -358,20 +381,49 @@
       z.classList.add('build');
       z.addEventListener('animationend', () => z.classList.remove('build'), { once: true });
     });
-    R.offen.forEach(b => wertZeigen(b, true));
+    // Yunas Zettel: einer je Bild, in der Reihenfolge, in der die Bilder zum ersten Mal vorkommen
+    const reihe = [...new Set(p.zeilen.flatMap(z => z.a.terme.map(t => t.b)).concat(p.frage.terme.map(t => t.b)))];
+    notizenEl.innerHTML = ICON.stift + reihe.map(b => `<button class="rz-notiz" type="button" data-nb="${b}">
+        <span class="rz-nbild">${bildSvg(R.bilder[b])}</span><span class="rz-ngleich">=</span><span class="rz-nfeld"></span></button>`).join('');
+    R.offen.forEach(b => bildWert(b, true));
+    notizenZeigen();
     if (R.leuchtet !== null) leuchten(R.leuchtet);
     einpassen();
     antwortZeichnen();
   }
 
   // Grösse der Bilder an den Platz anpassen: die breiteste Zeile und alle Zeilen
-  // übereinander müssen hineinpassen. Masse in Bildbreiten (B).
+  // übereinander müssen hineinpassen. Masse in Bildbreiten (B). Yunas Kästchen darunter
+  // haben ihre eigene Grösse (kaestchenEinpassen), ihr Platz geht vorher weg.
   const breite = t => (t.n > 1 ? 0.86 + 0.44 * (t.n - 1) : 1);
   const LUECKE = 0.12, ZEICHEN = 0.42;
   const linksBreite = a => a.terme.reduce((s, t) => s + breite(t), 0) + a.ops.length * (ZEICHEN + 2 * LUECKE);
+  // Die Kästchen möglichst in einer Reihe: so gross wie es geht (--rz-n), sonst etwas kleiner,
+  // dann ohne Stift; erst wenn auch das nicht reicht, brechen sie um
+  function kaestchenEinpassen() {
+    const quer = innerWidth > innerHeight && innerHeight <= 520;
+    const max = quer ? 42 : Math.round(clamp(Math.min(innerWidth, innerHeight) * 0.076, 46, 64)), min = quer ? 30 : 40;
+    const stift = notizenEl.querySelector('.rz-stift'), teile = [...notizenEl.children];
+    const eineReihe = () => {
+      const r0 = teile[teile.length - 1].getBoundingClientRect();
+      return teile.every(t => { const r = t.getBoundingClientRect(); return !r.height || Math.abs((r.top + r.bottom) / 2 - (r0.top + r0.bottom) / 2) < 2; });
+    };
+    if (stift) stift.style.display = '';
+    for (const mitStift of [true, false]) {
+      if (!mitStift) { if (!stift) break; stift.style.display = 'none'; }
+      for (let n = max; n >= min; n -= 2) {
+        notizenEl.style.setProperty('--rz-n', n + 'px');
+        if (eineReihe()) return;
+      }
+    }
+    if (stift) stift.style.display = '';
+    notizenEl.style.setProperty('--rz-n', min + 'px');
+  }
   function einpassen() {
     if (!R || ecke.hidden) return;
-    const p = R.p, W = platzEl.clientWidth, H = platzEl.clientHeight;
+    kaestchenEinpassen();
+    const p = R.p, W = platzEl.clientWidth;
+    const H = platzEl.clientHeight - notizenEl.offsetHeight - (parseFloat(getComputedStyle(platzEl).rowGap) || 0);
     if (!W || !H) return;
     const alle = p.zeilen.map(z => z.a).concat([p.frage]);
     const links = Math.max(...alle.map(linksBreite));
@@ -388,8 +440,9 @@
   function antwortZeichnen() {
     const el = $('rzAntwort');
     if (!el) return;
+    const aktiv = !R.fertig && R.feld === 'a';
     el.classList.toggle('solved', R.fertig);
-    el.classList.toggle('sel', !R.fertig);
+    el.classList.toggle('sel', aktiv);
     el.classList.toggle('lang', (R.fertig ? String(R.p.antwort) : R.getippt).length > 2);
     if (R.fertig) { el.textContent = R.p.antwort; el.setAttribute('aria-label', 'Antwort: ' + R.p.antwort); return; }
     el.innerHTML = '';
@@ -397,7 +450,7 @@
     t.className = 'typed';
     t.textContent = R.getippt || '';
     if (!R.getippt) t.innerHTML = '<span class="rz-frage-z">?</span>';
-    if (R.getippt.length < rzStellen(R.p.stufe)) {
+    if (aktiv && R.getippt.length < rzStellen(R.p.stufe)) {
       const k = document.createElement('span');
       k.className = 'caret';
       t.appendChild(k);
@@ -406,14 +459,59 @@
     el.setAttribute('aria-label', 'Antwort' + (R.getippt ? ': ' + R.getippt : ''));
   }
 
-  // Die Zahl eines Bildes überall dazuschreiben (Tipp oder gelöst)
+  // Die Zahl eines Bildes überall dazuschreiben (Tipp oder gelöst), wie bisher; dazu steht sie
+  // grün und fest auf Yunas Zettel
   function wertZeigen(b, still) {
     R.offen.add(b);
+    R.notiz[b] = String(R.p.werte[b]);
+    if (R.feld === b) R.feld = 'a';
+    bildWert(b, still);
+    notizenZeigen();
+    antwortZeichnen();
+  }
+  function bildWert(b, still) {
     raetselEl.querySelectorAll(`.rz-bild[data-b="${b}"]`).forEach(el => {
       if (el.querySelector('.rz-wert')) return;
       const n = +el.dataset.n || 1, v = R.p.werte[b];
       el.insertAdjacentHTML('beforeend', `<i class="rz-wert${still ? '' : ' neu'}">${n > 1 ? n + '·' + v : v}</i>`);
     });
+  }
+
+  /* ---------- Yunas Zettel: je Bild ein Platz für seine Zahl ----------
+     Sicher ist eine Zahl, wenn Capy sie gezeigt hat (offen) oder die Glühbirne sie bestätigt hat
+     (bestaetigt): dann ist der Zettel grün und bleibt so. Eine falsche Zahl, die Capy schon gezeigt
+     hat und die noch dasteht, ist orange. An die Bilder selbst schreibt der Zettel nichts. */
+  const sicher = b => R.offen.has(b) || R.bestaetigt.has(b);
+  const markiert = b => !sicher(b) && R.notiz[b] !== '' && R.falsch.get(b) === R.notiz[b];
+  const notizKnopf = b => notizenEl.querySelector(`.rz-notiz[data-nb="${b}"]`);
+  function notizenZeigen() {
+    notizenEl.querySelectorAll('.rz-notiz').forEach(k => {
+      const b = +k.dataset.nb, fest = sicher(b), aktiv = !R.fertig && R.feld === b, v = R.notiz[b];
+      k.classList.toggle('sicher', fest);
+      k.classList.toggle('sel', aktiv);
+      k.classList.toggle('falsch', markiert(b));
+      const feld = k.querySelector('.rz-nfeld');
+      feld.textContent = v;
+      if (aktiv && (v.length < 2 || R.ersetzen)) feld.insertAdjacentHTML('beforeend', '<span class="caret"></span>');
+      k.setAttribute('aria-label', bildName(R.bilder[b]) + (v ? ' ist ' + v : ', Zahl aufschreiben') + (fest ? ', stimmt' : markiert(b) ? ', stimmt noch nicht' : ''));
+      k.setAttribute('aria-pressed', aktiv ? 'true' : 'false');
+    });
+  }
+  // Wohin die Tasten schreiben: 'a' die Antwort, eine Zahl den Zettel dieses Bildes.
+  // Steht auf dem Zettel schon etwas, ersetzt es die nächste Ziffer (wie markiert).
+  function feldWaehlen(f) {
+    if (!R || R.fertig) return;
+    if (f !== 'a' && sicher(f)) { Ton.tipp(); wackeln(notizKnopf(f), 'pop'); return; }
+    R.feld = f;
+    R.ersetzen = f !== 'a' && R.notiz[f] !== '';
+    Ton.tipp();
+    notizenZeigen();
+    antwortZeichnen();
+    wackeln(f === 'a' ? $('rzAntwort') : notizKnopf(f), 'pop');
+  }
+  function notizSetzen(b, v) {
+    R.notiz[b] = v;
+    notizenZeigen();
   }
   function leuchten(z) {
     R.leuchtet = z;
@@ -424,6 +522,15 @@
   /* ---------- Eingabe ---------- */
   function ziffer(d) {
     if (!R || R.fertig) return;
+    if (R.feld !== 'a') {
+      // Auf einen Zettel: höchstens zwei Ziffern (kein Bild ist mehr als 25 wert)
+      const b = R.feld, alt = R.ersetzen ? '' : R.notiz[b];
+      R.ersetzen = false;
+      if (alt.length >= 2) return;
+      Ton.tipp();
+      notizSetzen(b, alt === '0' ? d : alt + d);
+      return;
+    }
     if (R.getippt.length >= rzStellen(R.p.stufe)) return;
     if (R.getippt === '0') R.getippt = '';
     R.getippt += d;
@@ -431,7 +538,16 @@
     antwortZeichnen();
   }
   function loeschen() {
-    if (!R || R.fertig || !R.getippt) return;
+    if (!R || R.fertig) return;
+    if (R.feld !== 'a') {
+      const b = R.feld;
+      R.ersetzen = false;
+      if (!R.notiz[b]) return;
+      Ton.tipp();
+      notizSetzen(b, R.notiz[b].slice(0, -1));
+      return;
+    }
+    if (!R.getippt) return;
     R.getippt = R.getippt.slice(0, -1);
     Ton.tipp();
     antwortZeichnen();
@@ -444,6 +560,9 @@
 
   function pruefen() {
     if (!R || R.fertig) return;
+    // ✓ auf einem Zettel: fertig aufgeschrieben, die Tasten gehen wieder zur Antwort.
+    // Geprüft wird ein Zettel nur mit der Glühbirne.
+    if (R.feld !== 'a') { feldWaehlen('a'); return; }
     const el = $('rzAntwort');
     if (!R.getippt) { wackeln(el); return; }
     const zahl = parseInt(R.getippt, 10), p = R.p;
@@ -459,11 +578,11 @@
     antwortZeichnen();
     if (f >= 2) { tippGeben(f >= 3); return; }
     // Beim ersten Mal: freundlich sagen, was los ist, und eine Zeile leuchten lassen, bei der man anfangen kann
-    const alleOffen = R.gezeigt >= p.schritte.length;
+    const naechster = naechsterSchritt();
     const grund = fehlerGrund(zahl);
     if (grund) { leuchten('frage'); sagR(txt(ziehR(grund))); return; }
-    if (alleOffen) { leuchten('frage'); sagR(txt(ziehR('falsch_frage'))); return; }
-    leuchten(p.schritte[R.gezeigt].zeile);
+    if (naechster < 0) { leuchten('frage'); sagR(txt(ziehR('falsch_frage'))); return; }
+    leuchten(p.schritte[naechster].zeile);
     sagR(txt(Math.abs(zahl - p.antwort) <= 2 ? zieh('falsch_knapp') : ziehR('falsch')));
   }
 
@@ -487,28 +606,56 @@
     return null;
   }
 
-  // Ein Schritt mehr Hilfe, wie bei den Pyramiden zuerst ohne Ergebnis: die Zeile, aus der das
-  // nächste Bild folgt, mit «?» dafür («Schau mal: ? + ? = 10»). Beim nächsten Mal bekommt das
-  // Bild seine Zahl («Schau mal: 5 + 5 = 10»); mit loesung (dritter Fehlversuch) gleich.
+  // Der erste Schritt, dessen Bild noch nicht sicher ist (-1: alle sicher)
+  const naechsterSchritt = () => R.p.schritte.findIndex(x => !sicher(x.b));
+
+  // Ein Schritt mehr Hilfe. Zuerst schaut Capy Yunas Zettel an: Richtige Zahlen werden grün und
+  // bleiben (davor ein Lob). Ist eine falsch, wird ihr Zettel orange und die Zeile leuchtet, aus der
+  // die Zahl folgt; mehr sagt Capy dann nicht. Jede falsche Zahl zeigt Capy nur einmal: Steht sie
+  // beim nächsten Tipp noch da, geht es weiter wie ohne Zettel.
+  // Dann wie bei den Pyramiden zuerst ohne Ergebnis: die Zeile, aus der das nächste Bild folgt,
+  // mit «?» dafür («Schau mal: ? + ? = 10»). Beim nächsten Mal bekommt das Bild seine Zahl
+  // («Schau mal: 5 + 5 = 10»); mit loesung (dritter Fehlversuch) gleich.
   // Haben alle Bilder eine Zahl, die Rechnung der Frage, mit loesung auch das Ergebnis.
   function tippGeben(loesung) {
-    const p = R.p;
-    if (R.gezeigt < p.schritte.length) {
-      const st = p.schritte[R.gezeigt], z = p.zeilen[st.zeile];
-      leuchten(st.zeile);
-      if (!loesung && R.angedeutet !== R.gezeigt) {
-        R.angedeutet = R.gezeigt;
-        sagR(txt(ziehR('tipp_vor')), rechnungVon(z.a, p.werte, z.r, st.b));
+    const p = R.p, richtig = [], falsch = [];
+    for (let b = 0; b < p.k; b++) {
+      if (sicher(b) || R.notiz[b] === '') continue;
+      (+R.notiz[b] === p.werte[b] ? richtig : falsch).push(b);
+    }
+    if (richtig.length || falsch.length) {
+      if (R.feld !== 'a') R.feld = 'a';
+      richtig.forEach(b => R.bestaetigt.add(b));
+      const neuFalsch = falsch.filter(b => R.falsch.get(b) !== R.notiz[b]);
+      falsch.forEach(b => R.falsch.set(b, R.notiz[b]));
+      notizenZeigen();
+      antwortZeichnen();
+      richtig.forEach(b => wackeln(notizKnopf(b), 'pop'));
+      if (neuFalsch.length) {
+        neuFalsch.forEach(b => wackeln(notizKnopf(b)));
+        leuchten(p.schritte.find(x => falsch.includes(x.b)).zeile);
+        sagR(txt(ziehR(falsch.length > 1 ? 'notiz_falsch_mehr' : 'notiz_falsch')));
         return;
       }
-      R.gezeigt++;
+    }
+    // Gelobt wird nur, wenn nichts Falsches mehr dasteht
+    const lob = richtig.length && !falsch.length ? txt(ziehR('notiz_richtig')) : null;
+    const i = naechsterSchritt();
+    if (i >= 0) {
+      const st = p.schritte[i], z = p.zeilen[st.zeile];
+      leuchten(st.zeile);
+      if (!loesung && R.angedeutet !== i) {
+        R.angedeutet = i;
+        sagR(lob, txt(ziehR('tipp_vor')), rechnungVon(z.a, p.werte, z.r, st.b));
+        return;
+      }
       wertZeigen(st.b);
-      sagR(txt(ziehR('tipp_vor')), rechnungVon(z.a, p.werte, z.r));
+      sagR(lob, txt(ziehR('tipp_vor')), rechnungVon(z.a, p.werte, z.r));
       return;
     }
     leuchten('frage');
-    if (loesung) sagR(rechnungVon(p.frage, p.werte, p.antwort), txt(ziehR('loesung_nach')));
-    else sagR(txt(RAETSEL_TEXTE.rechne[0]), rechnungVon(p.frage, p.werte));
+    if (loesung) sagR(lob, rechnungVon(p.frage, p.werte, p.antwort), txt(ziehR('loesung_nach')));
+    else sagR(lob, txt(RAETSEL_TEXTE.rechne[0]), rechnungVon(p.frage, p.werte));
   }
   function tipp() {
     if (!R || R.fertig) return;
@@ -632,8 +779,13 @@
     if (!b || b.disabled) return;
     stufeWechseln(b.dataset.aktion === 'leichter' ? -1 : 1);
   });
-  // Tipp auf die Antwort: wackelt kurz und zeigt, wo die Zahl hinkommt
-  raetselEl.addEventListener('click', e => { if (e.target.closest('#rzAntwort') && R && !R.fertig) { Ton.tipp(); wackeln($('rzAntwort'), 'pop'); } });
+  // Tipp auf die Antwort: die Tasten schreiben wieder dorthin; sie wackelt kurz und zeigt, wo die Zahl hinkommt
+  raetselEl.addEventListener('click', e => { if (e.target.closest('#rzAntwort')) feldWaehlen('a'); });
+  // Tipp auf einen Zettel: die Tasten schreiben dorthin
+  notizenEl.addEventListener('click', e => {
+    const k = e.target.closest('.rz-notiz');
+    if (k) feldWaehlen(+k.dataset.nb);
+  });
   ecke.addEventListener('pointerdown', () => wachR(), { passive: true });
 
   /* =====================================================================
@@ -683,7 +835,7 @@
   // Nur zum Nachschauen (Tests, Fehlersuche): zustand() ändert nichts, stufe(n) springt auf Stufe n (1 … 12)
   const zustand = () => (!R ? null : {
     stufe: R.p.stufe + 1, skill: rz.skill, werte: R.p.werte.slice(), antwort: R.p.antwort, bilder: R.bilder.slice(),
-    fehler: R.fehler, tipps: R.tipps, gezeigt: R.gezeigt, angedeutet: R.angedeutet, fertig: R.fertig, leuchtet: R.leuchtet,
+    fehler: R.fehler, tipps: R.tipps, offen: [...R.offen], bestaetigt: [...R.bestaetigt], notiz: R.notiz.slice(), feld: R.feld, angedeutet: R.angedeutet, fertig: R.fertig, leuchtet: R.leuchtet,
   });
   const stufeSetzen = n => { rz.skill = clamp(n - 1, 0, N - 1) + 0.35; sichern(); if (!ecke.hidden) neuesRaetsel(); };
   window.Raetsel = { auf, zu, zustand, stufe: stufeSetzen };

@@ -11,7 +11,7 @@ importScripts('texte.js', 'russisch-texte.js', 'uhr-texte.js', 'raetsel-texte.js
 // Service Worker die fehlenden Aufnahmen nach, ohne alles neu zu laden.
 // Wurden bestehende Aufnahmen neu gesprochen (gleiche Dateinamen, z.B. andere
 // Stimme), stattdessen CACHE hochzählen, damit alte Aufnahmen verschwinden.
-// Stand: Bilderrätsel, Stufe selbst wählen
+// Stand: Bilderrätsel, Kästchen für die Zahl jedes Bildes
 const CACHE = 'capy-v1';
 const FILES = [
   './',
