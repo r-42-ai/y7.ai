@@ -1,0 +1,135 @@
+/* Train view. Uses the tokens and components of app.css; phone first. */
+
+.train { display: flex; flex-direction: column; gap: 12px; }
+
+.train-head { display: flex; flex-direction: column; gap: 8px; }
+.train-head h1 { font-size: 1.35rem; }
+.train-count {
+  font: 600 .9375rem/1 var(--mono); font-variant-numeric: tabular-nums;
+  color: var(--soft); white-space: nowrap;
+}
+.train-progress { height: 4px; }
+.train-progress > i { transition: width .45s var(--ease); }
+
+.train-split { gap: 12px; }
+.train-boardcol { min-width: 0; }
+.train-boardwrap {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgba(255, 180, 160, .08), 0 18px 48px -20px rgba(0, 0, 0, .85), 0 0 80px -30px var(--glow);
+}
+.train-board { border-radius: 8px; overflow: hidden; }
+
+.train-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+/* Prompt card: fixed heights, so feedback never moves the layout. */
+.train-prompt {
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 12px 16px 0 19px;
+}
+.train-prompt::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--line); transition: background-color .2s var(--ease);
+}
+.train-prompt[data-tone="good"]::before { background: var(--good); }
+.train-prompt[data-tone="bad"]::before { background: var(--bad); }
+.train-prompt[data-tone="hint"]::before { background: var(--warn); }
+
+.train-eyebrow {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  height: 24px;
+  font-size: .75rem; line-height: 1; font-weight: 650; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--mute);
+}
+.train-chapter { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.train-badge { flex: none; letter-spacing: .02em; text-transform: none; }
+
+.train-status { display: flex; align-items: center; gap: 10px; height: 46px; }
+.train-status-icon {
+  flex: none; display: grid; place-items: center;
+  width: 34px; height: 34px; border-radius: 50%;
+  color: var(--peach); background: var(--surface-3);
+  transition: color .2s var(--ease), background-color .2s var(--ease);
+}
+.train-status-icon svg { width: 20px; height: 20px; }
+.train-prompt[data-tone="good"] .train-status-icon { color: var(--good); background: rgba(134, 201, 143, .14); }
+.train-prompt[data-tone="bad"] .train-status-icon { color: var(--bad); background: rgba(255, 116, 102, .14); }
+.train-prompt[data-tone="hint"] .train-status-icon { color: var(--warn); background: rgba(242, 184, 75, .14); }
+.train-status-text { font-size: 1.0625rem; line-height: 1.25; font-weight: 650; letter-spacing: -.005em; }
+.train-prompt[data-tone="good"] .train-status-text { color: var(--good); }
+.train-prompt[data-tone="bad"] .train-status-text { color: var(--bad); }
+
+.train-comment {
+  height: 4.2em; overflow-y: auto;
+  font-size: .9375rem; line-height: 1.4; color: var(--soft);
+  scrollbar-width: thin;
+}
+
+.train-comment.is-hint { color: var(--mute); }
+
+.train-line {
+  display: flex; align-items: center; gap: 6px;
+  height: 42px; margin: 2px -16px 0 -19px; padding: 0 16px 0 19px;
+  border-top: 1px solid var(--hairline);
+  background: rgba(0, 0, 0, .16);
+  font: .9375rem/1 var(--mono); white-space: nowrap;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.train-line::-webkit-scrollbar { display: none; }
+.train-line:focus-visible { outline-offset: -2px; }
+.train-num { color: var(--mute); margin-left: 4px; }
+.train-num:first-child { margin-left: 0; }
+.train-san { color: var(--soft); padding: 4px 2px; border-radius: 6px; }
+.train-san.mine { color: var(--ink); font-weight: 600; }
+.train-san:last-child { padding: 4px 7px; color: var(--peach); background: rgba(226, 81, 42, .18); }
+
+/* Tool row: icon above a short label, four across, within thumb reach. */
+.train-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.train-tool {
+  flex-direction: column; gap: 5px;
+  min-height: 58px; padding: 8px 4px;
+  font-size: .75rem; line-height: 1.15; font-weight: 600; white-space: normal;
+  color: var(--soft);
+}
+.train-tool svg { color: var(--peach); }
+.train-tool:first-child { color: var(--ink); border-color: rgba(226, 81, 42, .5); }
+
+.train-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 44px; padding: 0 4px;
+  color: var(--soft);
+}
+.train-note { display: flex; align-items: flex-start; gap: 8px; color: var(--warn); padding: 0 4px; }
+.train-note svg { flex: none; margin-top: 2px; }
+.train-practice-note { padding: 0 4px; }
+
+/* Screens without a board: nothing to do, finished. */
+.train-screen { padding-top: 8px; }
+.train-screen h1 { margin-top: 4px; }
+.train-screen .train-note { justify-content: center; text-align: left; max-width: 44ch; }
+.train-stats { width: min(440px, 100%); margin: 10px auto 6px; }
+.train-screen-actions { justify-content: center; margin-top: 12px; }
+.train-screen-actions .btn { margin-top: 0; min-width: 132px; }
+
+@media (min-width: 900px) {
+  .train { gap: 18px; }
+  .train-head { gap: 12px; }
+  .train-head h1 { font-size: 1.75rem; }
+  .train-progress { height: 6px; }
+  .train-split { gap: 28px; }
+  .train-side { gap: 16px; }
+  .train-prompt { padding-top: 16px; gap: 8px; }
+  .train-comment { height: 7em; }
+  .train-line {
+    flex-wrap: wrap; align-content: flex-start; row-gap: 4px;
+    height: 7.4em; padding-top: 10px; padding-bottom: 10px;
+    white-space: normal; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin;
+  }
+  .train-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .train-tool { flex-direction: row; gap: 8px; min-height: 48px; padding: 0 14px; font-size: .9375rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .train-progress > i, .train-prompt::before, .train-status-icon { transition: none; }
+}

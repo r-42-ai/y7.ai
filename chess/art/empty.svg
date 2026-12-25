@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" width="480" height="320">
+<defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="240" cy="160" r="160"><stop offset="0" stop-color="#e2512a" stop-opacity="0.4"/><stop offset=".4" stop-color="#e2512a" stop-opacity="0.180"/><stop offset=".8" stop-color="#e2512a" stop-opacity="0.040"/><stop offset="1" stop-color="#e2512a" stop-opacity="0"/></radialGradient></defs>
+<rect width="480" height="320" fill="url(#g)"/>
+<path d="M160 52h40v40h-40zM240 52h40v40h-40zM320 52h40v40h-40zM120 92h40v40h-40zM200 92h40v40h-40zM280 92h40v40h-40zM160 132h40v40h-40zM240 132h40v40h-40zM320 132h40v40h-40zM120 172h40v40h-40zM200 172h40v40h-40zM280 172h40v40h-40zM160 212h40v40h-40zM240 212h40v40h-40zM320 212h40v40h-40zM120 252h40v40h-40zM200 252h40v40h-40zM280 252h40v40h-40z" fill="#e2512a" fill-opacity=".14"/>
+<rect x="120" y="52" width="240" height="240" rx="6" fill="none" stroke="#ffb4a0" stroke-opacity=".45" stroke-width="2"/>
+<g opacity=".42"><g transform="translate(141 73) scale(1.98)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="6">
+<path d="M56 10 74 44l4 46H22" stroke="#e2512a"/>
+<path d="M56 10 28 45l6 13 20-8L36 90" stroke="#ffb4a0"/>
+</g></g>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="6">
+<circle cx="360" cy="252" r="30" fill="#120907" stroke="#e2512a"/>
+<path d="M360 238v28M346 252h28" stroke="#ffb4a0"/>
+</g>
+</svg>
