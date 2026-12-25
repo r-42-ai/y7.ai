@@ -213,3 +213,101 @@ test('a long interval across both changes still lands on 04:00', () => {
   assert.equal(due.getMinutes(), 0);
   assert.equal(dayKey(c.due), '2026-08-28');
 });
+
+// ---- review round ----
+
+test('due times stay at 04:00 across both Zurich clock changes and the year end', () => {
+  // 2026: clocks go forward on 29 March and back on 25 October
+  const cases = [
+    [local(2026, 3, 28, 10), 0, local(2026, 3, 29, 4)],
+    [local(2026, 3, 28, 23, 30), 1, local(2026, 3, 31, 4)],
+    [local(2026, 3, 29, 3, 30), 0, local(2026, 3, 29, 4)],
+    [local(2026, 10, 24, 21), 0, local(2026, 10, 25, 4)],
+    [local(2026, 10, 24, 21), 1, local(2026, 10, 27, 4)],
+    [local(2026, 10, 25, 2, 30), 0, local(2026, 10, 25, 4)],
+    [local(2026, 12, 30, 22), 1, local(2027, 1, 2, 4)],
+    [local(2026, 12, 31, 23, 59), 0, local(2027, 1, 1, 4)],
+    [local(2027, 1, 1, 2), 0, local(2027, 1, 1, 4)],
+  ];
+  for (const [now, interval, want] of cases) {
+    const c = review({ ...newCard(now), interval, reps: interval ? 1 : 0 }, true, now);
+    assert.equal(c.due, want, new Date(now).toString());
+    assert.equal(new Date(c.due).getHours(), 4);
+    assert.equal(new Date(c.due).getMinutes(), 0);
+  }
+});
+
+test('a review at 03:30 at night belongs to the day before and is due again at 04:00', () => {
+  const now = local(2026, 6, 10, 3, 30);
+  assert.equal(dayKey(now), '2026-06-09');
+  assert.equal(dayKey(local(2026, 6, 10, 3, 59)), '2026-06-09');
+  assert.equal(dayKey(local(2026, 6, 10, 4, 0)), '2026-06-10');
+  assert.equal(dayKey(local(2027, 1, 1, 1, 0)), '2026-12-31');
+  const c = review(newCard(now), true, now);
+  assert.equal(c.due, local(2026, 6, 10, 4, 0));
+  assert.equal(isDue(c, local(2026, 6, 10, 3, 59)), false);
+  assert.equal(isDue(c, local(2026, 6, 10, 4, 0)), true);
+});
+
+test('isDue at the exact boundary, review never mutates', () => {
+  const card = Object.freeze({ due: 1000, interval: 3, ease: 2.5, reps: 2, lapses: 0, last: 5 });
+  assert.equal(isDue(card, 999), false);
+  assert.equal(isDue(card, 1000), true);
+  assert.equal(isDue(card, 1001), true);
+  const copy = { ...card };
+  const now = local(2026, 5, 5, 12);
+  const a = review(card, true, now);
+  const b = review(card, false, now);
+  assert.deepEqual(card, copy);
+  assert.notEqual(a, card);
+  assert.notEqual(b, card);
+  assert.equal(b.due, now + 10 * MIN);
+  assert.equal(b.interval, 0);
+  assert.equal(b.lapses, 1);
+});
+
+test('garbage fields do not poison the schedule', () => {
+  const now = local(2026, 5, 5, 12);
+  const bad = [
+    null, undefined, 'card', 7, {},
+    { due: NaN, interval: NaN, ease: NaN, reps: NaN, lapses: NaN, last: NaN },
+    { due: 'x', interval: '3', ease: '2.5', reps: null, lapses: {} },
+    { interval: Infinity, ease: -Infinity, reps: -4, lapses: -1 },
+    { interval: 3.7, ease: 1.3, reps: 2.5 },
+    { interval: 1e9, ease: 99 },
+  ];
+  for (const card of bad) {
+    for (const ok of [true, false]) {
+      const c = review(card, ok, now);
+      const label = JSON.stringify(card) + ' ' + ok;
+      for (const k of ['due', 'interval', 'ease', 'reps', 'lapses', 'last']) assert.ok(Number.isFinite(c[k]), label + ' ' + k);
+      assert.ok(Number.isInteger(c.interval) && c.interval >= 0 && c.interval <= 180, label);
+      assert.ok(c.ease >= 1.3 && c.ease <= 2.8, label);
+      assert.ok(c.due > now && c.due <= now + 181 * DAY, label);
+      assert.ok(c.reps >= 1 && c.lapses >= 0, label);
+      // and the next reviews carry on normally
+      const d = review(review(c, true, now + DAY), true, now + 5 * DAY);
+      assert.ok(Number.isInteger(d.interval) && d.interval >= 1 && d.interval <= 180, label);
+    }
+  }
+  assert.equal(isDue({ due: NaN }, now), true, 'a card without a usable date is shown, not hidden for ever');
+  assert.equal(isDue(null, now), false);
+  assert.equal(isDue(undefined, now), false);
+});
+
+test('the ladder: 1, 3, then times ease, capped at 180 days, ease within 1.3 and 2.8', () => {
+  let c = newCard(local(2026, 1, 5, 12));
+  const seen = [];
+  let now = local(2026, 1, 5, 12);
+  for (let i = 0; i < 9; i++) {
+    c = review(c, true, now);
+    seen.push(c.interval);
+    now = c.due + 6 * 3600000;
+  }
+  assert.deepEqual(seen, [1, 3, 8, 21, 57, 157, 180, 180, 180]);
+  assert.equal(c.ease, 2.8);
+  for (let i = 0; i < 12; i++) c = review(c, false, now);
+  assert.equal(c.ease, 1.3);
+  assert.equal(c.interval, 0);
+  assert.equal(review(c, true, now).interval, 1);
+});

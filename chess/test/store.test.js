@@ -469,3 +469,80 @@ test('storageInfo with full storage: not available, size still reported', () => 
   install(fullStorage({ [STORAGE_KEY]: blob }));
   assert.deepEqual(storageInfo(), { available: false, bytes: Buffer.byteLength(blob, 'utf8') });
 });
+
+// ---- review round ----
+
+test('load: data from a newer version is kept aside before it can be overwritten', () => {
+  const blob = JSON.stringify({
+    v: 2,
+    chapters: [{ id: 'a', name: 'A', color: 'b', pgn: '1. e4 c5 *', enabled: true, created: 5, source: 'import' }],
+    cards: { 'b|x': { due: 10, interval: 3, ease: 2.5, reps: 2, lapses: 0, last: 1, stability: 4 } },
+    futureThing: { keep: 'me' },
+  });
+  const s = fakeStorage({ [STORAGE_KEY]: blob });
+  globalThis.localStorage = s;
+  const state = load();
+  assert.equal(s.map.get(STORAGE_KEY + '.newer'), blob);
+  assert.equal(s.map.has(CORRUPT_KEY), false);
+  assert.equal(state.v, 1);
+  assert.equal(state.chapters.length, 1);
+  assert.equal(state.cards['b|x'].stability, 4);
+  assert.deepEqual(state.futureThing, { keep: 'me' });
+  assert.equal(save(state), true);
+  assert.equal(s.map.get(STORAGE_KEY + '.newer'), blob);
+  // the rewritten v 1 state does not touch the copy again
+  load();
+  assert.equal(s.map.get(STORAGE_KEY + '.newer'), blob);
+});
+
+test('load: a normal v 1 state is not copied aside', () => {
+  const s = fakeStorage({ [STORAGE_KEY]: JSON.stringify(defaultState()) });
+  globalThis.localStorage = s;
+  load();
+  assert.deepEqual([...s.map.keys()], [STORAGE_KEY]);
+});
+
+test('settings the views add on their own survive load, save and a backup round trip', () => {
+  const st = defaultState();
+  st.settings.playAll = true;
+  st.vision.seconds = 60;
+  st.vision.side = 'b';
+  st.vision.best.colour = 12;
+  st.chapters.push({ id: 'c1', name: 'One', color: 'b', pgn: '1. e4 c5 *', enabled: false, created: 7, source: 'starter', starterId: 'sicilian' });
+  st.cards['b|k'] = { due: 99, interval: 3, ease: 2.6, reps: 2, lapses: 1, last: 50 };
+  st.days['2026-03-29'] = { reviews: 4, correct: 3, learned: 2 };
+  const s = fakeStorage();
+  globalThis.localStorage = s;
+  assert.equal(save(st), true);
+  const loaded = load();
+  assert.deepEqual(loaded, st);
+  assert.equal(save(loaded), true);
+  assert.deepEqual(load(), st);
+  const again = importBackup(exportBackup(loaded));
+  assert.deepEqual(again, st);
+  assert.deepEqual(importBackup(exportBackup(again)), st);
+});
+
+test('load: every kind of damaged blob gives a usable state and never throws', () => {
+  const blobs = [
+    'null', '[]', '42', '"text"', '{', '{"v":1,"chapters":', 'undefined', '\u0000', '{"chapters":{}}',
+    '{"v":1,"chapters":[null,1,"x",{"id":"a"},{"id":"b","pgn":5}],"cards":[],"days":7,"vision":null,"settings":"no"}',
+    '{"v":"one","cards":{"w|k":{"due":"soon","ease":null,"reps":-3}},"settings":{"newPerDay":"many","sound":0}}',
+    '{"__proto__":{"polluted":true},"cards":{"__proto__":{"due":1}}}',
+  ];
+  for (const blob of blobs) {
+    const s = fakeStorage({ [STORAGE_KEY]: blob });
+    globalThis.localStorage = s;
+    const state = load();
+    const def = defaultState();
+    assert.equal(state.v, 1, blob);
+    assert.ok(Array.isArray(state.chapters), blob);
+    for (const k of Object.keys(def.settings)) assert.equal(typeof state.settings[k], typeof def.settings[k], blob);
+    assert.deepEqual(Object.keys(state.vision).sort(), ['best', 'plays'], blob);
+    for (const c of Object.values(state.cards)) {
+      assert.ok(Number.isFinite(c.due) && Number.isFinite(c.ease) && c.reps >= 0, blob);
+    }
+    assert.equal({}.polluted, undefined);
+    assert.equal(save(state), true, blob);
+  }
+});

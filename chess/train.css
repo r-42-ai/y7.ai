@@ -15,9 +15,10 @@
 .train-boardcol { min-width: 0; }
 .train-boardwrap {
   border-radius: 8px;
-  box-shadow: 0 0 0 1px rgba(255, 180, 160, .08), 0 18px 48px -20px rgba(0, 0, 0, .85), 0 0 80px -30px var(--glow);
+  box-shadow: 0 0 80px -30px var(--glow);
 }
-.train-board { border-radius: 8px; overflow: hidden; }
+/* No clipping here: the board draws its own frame and shadow outside its edge. */
+.train-board { border-radius: 8px; }
 
 .train-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
@@ -128,6 +129,56 @@
   }
   .train-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .train-tool { flex-direction: row; gap: 8px; min-height: 48px; padding: 0 14px; font-size: .9375rem; }
+}
+
+/* Short phone screens (Safari with its toolbars, small phones): the board gives way so
+   the prompt and the tool row stay on screen without scrolling. */
+@media (max-width: 899px) and (min-height: 901px) {
+  .train-boardwrap {
+    width: min(100%, max(240px, calc(100vh - 480px)));
+    width: min(100%, max(240px, calc(100dvh - 480px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))));
+  }
+}
+@media (max-width: 899px) and (max-height: 900px) {
+  .train { gap: 8px; }
+  .train-head { gap: 6px; }
+  .train-head h1 { font-size: 1.15rem; line-height: 1.2; }
+  .train-split { gap: 8px; }
+  .train-side { gap: 8px; }
+  .train-prompt { padding-top: 10px; gap: 4px; }
+  .train-eyebrow { height: 20px; }
+  .train-status { height: 44px; }
+  .train-line { height: 36px; }
+  .train-tool { min-height: 52px; padding: 6px 2px; gap: 3px; }
+  .train-boardwrap {
+    width: min(100%, max(200px, calc(100vh - 440px)));
+    width: min(100%, max(200px, calc(100dvh - 440px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))));
+  }
+}
+@media (max-width: 899px) and (max-height: 720px) {
+  .train-comment { height: 2.8em; }
+  .train-boardwrap {
+    width: min(100%, max(200px, calc(100vh - 419px)));
+    width: min(100%, max(200px, calc(100dvh - 419px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))));
+  }
+}
+@media (max-width: 899px) and (max-height: 600px) {
+  .train-head { flex-direction: row; align-items: center; gap: 12px; }
+  .train-head > .row { flex: none; gap: 10px; }
+  .train-head h1 { font-size: 1.05rem; }
+  .train-progress { flex: 1; }
+  .train-eyebrow { display: none; }
+  .train-prompt { padding-top: 6px; }
+  .train-status { height: 36px; }
+  .train-status-icon { width: 28px; height: 28px; }
+  .train-status-text { font-size: .9375rem; line-height: 1.2; }
+  .train-comment { font-size: .875rem; }
+  .train-line { height: 32px; }
+  .train-tool { min-height: 48px; padding: 5px 2px; font-size: .6875rem; }
+  .train-boardwrap {
+    width: min(100%, max(200px, calc(100vh - 356px)));
+    width: min(100%, max(200px, calc(100dvh - 356px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -93,6 +93,18 @@ for (const s of STARTERS) {
     assert.ok(userMoves >= 20, `only ${userMoves} user moves`);
   });
 
+  test(`${s.id}: a comment that claims a transposition stands on a position reached twice`, () => {
+    const [game] = parsePgn(s.pgn);
+    const nodes = allNodes(game.root);
+    const count = new Map();
+    for (const n of nodes) count.set(n.key, (count.get(n.key) || 0) + 1);
+    for (const n of nodes) {
+      if (!n.parent || !/\bBack in\b|same position|\b(line|Najdorf) again\b/.test(n.comment)) continue;
+      assert.ok(count.get(n.key) >= 2,
+        `"${n.comment}" after ${lineOf(n)}, but no other line reaches this position`);
+    }
+  });
+
   test(`${s.id}: every card has exactly one answer`, { skip: !buildIndex && 'model.js not available' }, () => {
     const chapter = { id: `starter-${s.id}`, name: s.name, color: s.color, pgn: s.pgn,
       enabled: true, created: 0, source: 'starter', starterId: s.id };

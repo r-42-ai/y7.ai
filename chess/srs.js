@@ -42,7 +42,7 @@ function dayStartAfter(now, days) {
 export function review(card, ok, now) {
   const t = num(now, Date.now());
   const src = card && typeof card === 'object' ? card : {};
-  const interval = Math.max(0, num(src.interval, 0));
+  const interval = Math.max(0, Math.round(num(src.interval, 0))); // whole days only
   const ease = clamp(num(src.ease, START_EASE), MIN_EASE, MAX_EASE);
   const reps = Math.max(0, num(src.reps, 0));
   const lapses = Math.max(0, num(src.lapses, 0));
@@ -78,7 +78,7 @@ export function review(card, ok, now) {
 
 // A missing card is not due (it is new, which is a different thing).
 export function isDue(card, now) {
-  return !!card && typeof card === 'object' && num(card.due, 0) <= now;
+  return !!card && typeof card === 'object' && num(card.due, 0) <= num(now, Date.now());
 }
 
 export function dayKey(now) {

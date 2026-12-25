@@ -341,19 +341,33 @@ function chaptersCard(m) {
   return card;
 }
 
+// Best score per drill for the run length the user currently plays (vision.js keeps
+// 30 s runs under "<id>" and 60 s runs under "<id>60"); falls back to the other length.
+export function drillBest(vision, id) {
+  const best = (vision && vision.best) || {};
+  const plays = (vision && vision.plays) || {};
+  const secs = vision && vision.seconds === 60 ? 60 : 30;
+  const keyOf = (s) => (s === 60 ? id + '60' : id);
+  const score = (s) => { const n = Number(best[keyOf(s)]); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; };
+  for (const s of [secs, secs === 60 ? 30 : 60]) {
+    if (score(s) > 0) return { score: score(s), seconds: s, played: true };
+  }
+  const played = Number(plays[keyOf(30)]) > 0 || Number(plays[keyOf(60)]) > 0;
+  return { score: 0, seconds: secs, played };
+}
+
 function drillsCard(state) {
-  const best = (state.vision && state.vision.best) || {};
-  const plays = (state.vision && state.vision.plays) || {};
   const grid = h('ul', { class: 'home-drills' });
   for (const d of DRILLS) {
-    const played = Number.isFinite(best[d.id]) && (best[d.id] > 0 || plays[d.id] > 0);
+    const b = drillBest(state.vision, d.id);
     grid.append(h('li', null,
       h('a', { class: 'home-drill', href: '#/vision/' + d.id },
         h('img', { src: `art/drill-${d.id}.svg`, alt: '', width: '320', height: '200', loading: 'lazy' }),
         h('span', { class: 'home-drill-name', text: d.name }),
-        played
-          ? h('span', { class: 'home-drill-best' }, ico('star', 14), 'Best ', h('b', { text: String(best[d.id]) }))
-          : h('span', { class: 'home-drill-best home-drill-none', text: 'Not played yet' }))));
+        b.score > 0
+          ? h('span', { class: 'home-drill-best' }, ico('star', 14), 'Best ', h('b', { text: String(b.score) }),
+            h('span', { class: 'home-drill-secs', text: `in ${b.seconds} s` }))
+          : h('span', { class: 'home-drill-best home-drill-none', text: b.played ? 'No score yet' : 'Not played yet' }))));
   }
   return h('section', { class: 'card home-drills-card', 'aria-labelledby': 'home-drills-h' },
     h('div', { class: 'home-card-head' },

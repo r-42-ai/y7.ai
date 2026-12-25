@@ -329,6 +329,7 @@ function listPage(root, ctx, scope) {
           add.replaceChildren(...[ic('check', 18), 'Added'].filter(Boolean));
           add.disabled = true;
           add.classList.add('added');
+          add.setAttribute('aria-label', `${s.name}: added`);
         };
         add.addEventListener('click', () => {
           if (has()) return paint();
@@ -423,7 +424,7 @@ function listPage(root, ctx, scope) {
         kids.push(h('div', { class: 'stats' },
           stat(games.length, games.length === 1 ? 'Game' : 'Games'),
           stat(moves, moves === 1 ? 'Move' : 'Moves'),
-          stat(countCards(games, seg.value), `To learn as ${colorName(seg.value)}`)));
+          stat(countCards(games, seg.value), 'To learn')));
         save.disabled = false;
       } else {
         kids.push(note('No moves could be read from this text.', 'bad'));
@@ -535,7 +536,7 @@ function chapterPage(root, ctx, scope) {
   const chipBox = h('span', { class: 'rep-chipbox' });
   const countEl = h('span', { class: 'muted small' });
   const editSw = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(editing), 'aria-label': 'Edit mode' });
-  const menuBtn = h('button', { type: 'button', class: 'btn icon', 'aria-label': 'Chapter actions', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, ic('more'));
+  const menuBtn = h('button', { type: 'button', class: 'btn icon', 'aria-label': 'Chapter actions: rename, colour, export, delete', title: 'Rename, colour, export, delete', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, ic('more'));
   const menuItem = (label, iconName, cls) => h('button', { type: 'button', class: 'rep-menu-item' + (cls ? ' ' + cls : ''), role: 'menuitem' }, ic(iconName, 18), h('span', null, label));
   const mRename = menuItem('Rename', 'edit');
   const mColor = menuItem('', 'flip');
@@ -576,7 +577,8 @@ function chapterPage(root, ctx, scope) {
   const commentEdit = h('label', { class: 'field' }, commentLabel, commentTa);
   const bDelete = button('btn small danger', 'Delete from here', 'trash');
   const bMain = button('btn small', 'Make main line', 'star');
-  const bNewLine = button('btn small', 'New line from start', 'first');
+  const bNewLine = button('btn small', 'New line', 'first');
+  bNewLine.append(h('span', { class: 'rep-long' }, '\u00a0from start'));   // dropped on phones, where space is tight
   const bAddGame = button('btn small', 'Add game', 'plus');
   const tools = h('div', { class: 'rep-tools' },
     commentEdit, h('div', { class: 'rep-toolrow' }, bMain, bDelete, bNewLine, bAddGame));
@@ -753,6 +755,12 @@ function chapterPage(root, ctx, scope) {
     if (text && has) next.textContent = text;
     else if (text) b.after(' ', h('span', { class: 'mt-comment' }, text));
     else if (has) next.remove();
+    // A comment splits the line, so the reply shows its move number again (as it will after a reload).
+    const reply = text && node.children[0];
+    const rb = reply ? buttons.get(reply) : null;
+    if (rb && !rb.querySelector('.mt-num')) {
+      rb.prepend(h('span', { class: 'mt-num' }, `${moveNumber(reply)}${reply.color === 'w' ? '.' : '…'}`));
+    }
   }
 
   function select(node, { animate = true } = {}) {

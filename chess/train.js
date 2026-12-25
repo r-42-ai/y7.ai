@@ -250,6 +250,25 @@ export default {
 
     function start(practice) {
       const now = ctx.now();
+      if (chapterId != null) {
+        const all = Array.isArray(state.chapters) ? state.chapters.filter(Boolean) : [];
+        const ch = all.find((c) => String(c.id) === String(chapterId));
+        if (!ch) {
+          const box = screen('art/empty.svg', 'Chapter not found',
+            'This chapter is not in your repertoire any more. You can train everything else instead.');
+          actions(box, all.length ? link('btn primary', 'Train all chapters', '#/train') : null,
+            link(all.length ? 'btn' : 'btn primary', 'Open repertoire', '#/repertoire'));
+          return;
+        }
+        if (ch.enabled === false) {
+          const box = screen('art/empty.svg', 'Chapter switched off', []);
+          const p = h('p');
+          p.append(h('strong', '', ch.name || 'This chapter'), ' is switched off. Switch it on in Repertoire to train it.');
+          box.append(p);
+          actions(box, link('btn primary', 'Open repertoire', '#/repertoire'), link('btn', 'Train all chapters', '#/train'));
+          return;
+        }
+      }
       const plan = planSession(state, now, { chapterId, practice });
 
       if (!plan.total) {
@@ -419,7 +438,9 @@ export default {
         bar.setAttribute('aria-valuenow', String(done));
       };
       const updateTools = () => {
-        bShow.disabled = !S.waiting || S.waiting.shown;
+        bShow.disabled = !S.waiting || S.waiting.shown || !!S.busy;
+        // While the promotion picker is open nothing else may change the board.
+        bSkip.disabled = bFlip.disabled = bEnd.disabled = !!S.busy;
       };
       const addSan = (m) => {
         const n = Number(String(m.fenBefore).split(' ')[5]) || 1;
@@ -471,6 +492,7 @@ export default {
       const mustAsk = (item, m) => {
         if (!m.cardKey) return false;
         if (item.retry.has(m.cardKey)) return true;
+        if (item.recall && item.recall.has(m.cardKey)) return true;
         if (settings.playAll === true) return true;
         return S.targets.has(m.cardKey) && !S.asked.has(m.cardKey);
       };
@@ -479,7 +501,9 @@ export default {
       const lineEnd = (item) => {
         let end = 0;
         item.line.moves.forEach((m, i) => {
-          if (m.cardKey && (item.retry.has(m.cardKey) || (S.targets.has(m.cardKey) && !S.asked.has(m.cardKey)))) end = i + 1;
+          if (!m.cardKey) return;
+          if (item.retry.has(m.cardKey) || (item.recall && item.recall.has(m.cardKey))
+            || (S.targets.has(m.cardKey) && !S.asked.has(m.cardKey))) end = i + 1;
         });
         return end;
       };
@@ -507,8 +531,10 @@ export default {
         board.setOrientation(orientation());
         showPosition(true);
         setComment('');
-        setBadge(item.retry.size ? 'Again' : '', 'warn');
-        setStatus('idle', item.retry.size ? 'Once more: the line you missed' : 'Watch the moves', 'clock');
+        const recalling = !!(item.recall && item.recall.size);
+        setBadge(item.retry.size ? 'Again' : (recalling ? 'Recall' : ''), item.retry.size ? 'warn' : 'accent');
+        setStatus('idle', item.retry.size ? 'Once more: the line you missed'
+          : (recalling ? 'Once more, without arrows' : 'Watch the moves'), 'clock');
         updateProgress();
         updateTools();
         step();
@@ -521,9 +547,15 @@ export default {
           S.waiting = null;
           updateTools();
           setBadge('');
-          setStatus('good', item.missed ? 'Line finished. It comes back later.' : 'Line complete', 'check');
+          const learned = !!(item.learnKeys && item.learnKeys.size);
+          setStatus('good', item.missed ? 'Line finished. It comes back later.'
+            : (learned ? 'Line learned. It comes back once more.' : 'Line complete'), 'check');
           if (item.missed) {
             S.queue.push({ entry: item.entry, line: item.line, end: item.end, retry: new Set(item.missedKeys) });
+          }
+          // New moves were shown with an arrow: ask them once more at the end, without help.
+          if (learned) {
+            S.queue.push({ entry: item.entry, line: item.line, end: item.end, retry: new Set(), recall: new Set(item.learnKeys) });
           }
           wait(nextLine, hasComment() ? READ_DELAY : LINE_DELAY);
           return;
@@ -531,14 +563,26 @@ export default {
         const m = item.line.moves[S.i];
         if (mustAsk(item, m)) {
           const card = item.entry.index.cards.get(m.cardKey);
+          const again = item.retry.has(m.cardKey);
+          // A card without an entry is new: it is shown first and played with the arrow.
           const fresh = !S.practice && !state.cards[m.cardKey] && !S.asked.has(m.cardKey);
-          S.waiting = { m, card, attempts: 0, shown: false, missed: false };
-          setBadge(item.retry.has(m.cardKey) ? 'Again' : (fresh ? 'New' : ''), item.retry.has(m.cardKey) ? 'warn' : 'accent');
-          setStatus('idle', `Your move as ${S.color === 'w' ? 'White' : 'Black'}`, 'knight');
-          if (!hasComment()) {
-            if (item.retry.has(m.cardKey)) setComment('You missed this move earlier. Play it once more.', true);
-            else if (fresh) setComment('A new move. Take your best guess, or tap Show answer to see it.', true);
-            else setComment('');
+          const recall = !again && !fresh && !!item.recall && item.recall.has(m.cardKey);
+          S.waiting = { m, card, attempts: 0, shown: fresh, missed: false, learn: fresh, recall };
+          if (fresh) {
+            const a = card.answers.find((x) => x.uci === m.uci) || card.answers[0];
+            board.clearArrows();
+            board.arrow(a.from, a.to, 'hint');
+            setBadge('New', 'accent');
+            setStatus('hint', `New move: play ${a.san}`, 'hint');
+            setComment(a.comment || 'Play it on the board. It is asked once more at the end, without the arrow.', !a.comment);
+          } else {
+            setBadge(again ? 'Again' : (recall ? 'Recall' : ''), again ? 'warn' : 'accent');
+            setStatus('idle', `Your move as ${S.color === 'w' ? 'White' : 'Black'}`, 'knight');
+            if (!hasComment()) {
+              if (again) setComment('You missed this move earlier. Play it once more.', true);
+              else if (recall) setComment('You just learned this move. Play it from memory.', true);
+              else setComment('');
+            }
           }
           updateTools();
           return;
@@ -561,8 +605,23 @@ export default {
           const item = S.item;
           item.missed = true;
           (item.missedKeys || (item.missedKeys = new Set())).add(w.m.cardKey);
-          record(w.m.cardKey, false);
+          if (w.recall) lapse(w.m.cardKey);
+          else record(w.m.cardKey, false);
         }
+      }
+
+      // A move learned in this session and missed in its recall pass: one more review, failed.
+      function lapse(key) {
+        const old = state.cards[key];
+        if (S.practice || !old) return;
+        const now = ctx.now();
+        state.cards[key] = review(old, false, now);
+        const dk = dayKey(now);
+        const day = state.days[dk] && typeof state.days[dk] === 'object'
+          ? state.days[dk] : (state.days[dk] = { reviews: 0, correct: 0, learned: 0 });
+        day.reviews = (Number(day.reviews) || 0) + 1;
+        S.stats.reviewed++;
+        ctx.save();
       }
 
       function showAnswer() {
@@ -586,9 +645,11 @@ export default {
         let promotion;
         if (S.pos.moves({ square: from }).some((x) => x.to === to && x.promotion)) {
           S.busy = true;
+          updateTools();
           const choice = await board.askPromotion(S.pos.turn, to);
           if (!alive || S !== session || S.waiting !== w) return;
           S.busy = false;
+          updateTools();
           if (!choice) { showPosition(true); return; }
           promotion = choice;
         }
@@ -597,7 +658,7 @@ export default {
 
         if (!answer) {
           w.attempts++;
-          miss(w);
+          if (!w.learn) miss(w);
           tone('bad');
           board.flash(to, 'bad');
           board.flash(from, 'bad');
@@ -617,7 +678,9 @@ export default {
         const item = S.item;
         const first = !w.missed;
         if (first) record(w.m.cardKey, true);
+        if (w.learn) (item.learnKeys || (item.learnKeys = new Set())).add(w.m.cardKey);
         item.retry.delete(w.m.cardKey);
+        if (item.recall) item.recall.delete(w.m.cardKey);
         S.waiting = null;
 
         let m = w.m;
@@ -638,7 +701,7 @@ export default {
         if (!play(m, first ? 'good' : 'move')) { nextLine(); return; }
         board.flash(m.to, 'good');
         setBadge('');
-        setStatus('good', first ? `Correct: ${answer.san}` : `${answer.san} it is`, 'check');
+        setStatus('good', w.learn ? `Learned: ${answer.san}` : (first ? `Correct: ${answer.san}` : `${answer.san} it is`), 'check');
         setComment(answer.comment || m.comment || '');
         updateTools();
         S.i++;
@@ -700,18 +763,18 @@ export default {
       // ---- controls ----
       bShow.addEventListener('click', showAnswer);
       bSkip.addEventListener('click', () => {
-        if (!S) return;
+        if (!S || S.busy) return;
         clearTimers();
         S.busy = false;
         nextLine();
       });
       bFlip.addEventListener('click', () => {
-        if (!S) return;
+        if (!S || S.busy) return;
         S.flipped = !S.flipped;
         board.setOrientation(orientation());
       });
       bEnd.addEventListener('click', () => {
-        if (!S) return;
+        if (!S || S.busy) return;
         clearTimers();
         finish();
       });

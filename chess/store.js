@@ -12,6 +12,7 @@
 export const STORAGE_KEY = 'y7chess.v1';
 
 const CORRUPT_KEY = STORAGE_KEY + '.corrupt';
+const NEWER_KEY = STORAGE_KEY + '.newer';
 const PROBE_KEY = STORAGE_KEY + '.probe';
 const APP = 'y7chess';
 const BACKUP_VERSION = 1;
@@ -144,12 +145,16 @@ function storage() {
   }
 }
 
-function keepCorrupt(s, text) {
+function keepAside(s, key, text) {
   try {
-    s.setItem(CORRUPT_KEY, text);
+    s.setItem(key, text);
   } catch {
     /* nothing more we can do */
   }
+}
+
+function keepCorrupt(s, text) {
+  keepAside(s, CORRUPT_KEY, text);
 }
 
 export function load() {
@@ -164,7 +169,12 @@ export function load() {
   if (text === null || text === undefined || text === '') return defaultState();
   try {
     const raw = JSON.parse(text);
-    if (isObj(raw)) return normalize(raw);
+    if (isObj(raw)) {
+      // Data written by a newer version: read what this version understands, but
+      // keep the original aside first, because the next save() rewrites it as v 1.
+      if (isNum(raw.v) && raw.v > 1) keepAside(s, NEWER_KEY, String(text));
+      return normalize(raw);
+    }
   } catch {
     /* fall through */
   }
