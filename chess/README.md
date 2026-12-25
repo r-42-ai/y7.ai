@@ -22,9 +22,12 @@ first visit.
 | `pgn.js`, `model.js` | PGN parser/writer, repertoire index and cards |
 | `srs.js`, `store.js` | Spaced repetition schedule, persistence |
 | `starter.js` | Built-in starter lines |
-| `icons.js`, `art/`, `icon*.png`, `icon.svg`, `favicon.ico` | Icons and illustrations |
+| `icons.js`, `art/` | Interface icons and illustrations |
+| `icon.svg`, `favicon.ico`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` | App icons |
 | `sw.js`, `manifest.webmanifest` | Offline cache and install metadata |
-| `test/` | Unit tests |
+| `NOTICE.md` | Licences and credits (linked from Settings) |
+| `package.json` | Only marks the folder as ES modules so Node can run the tests |
+| `test/` | Unit tests for the modules without DOM (`rules`, `pgn`, `model`, `srs`, `store`, `starter`) |
 
 Routes: `#/home`, `#/train`, `#/repertoire`, `#/repertoire/<chapterId>`, `#/vision`,
 `#/vision/<drillId>`, `#/settings`.
@@ -43,10 +46,18 @@ For tests, `?now=<epoch ms>` fixes the clock the views see.
 
 Node 22 or newer, from the repository root:
 
-    node --test chess/test/
+    node --test chess/test/*.test.js
 
-`test/index.js` only exists so that this directory form works: it imports every
-`*.test.js` next to it. `node --test chess/test/*.test.js` runs the same tests file by file.
+`node --test chess/test/` runs the same tests through `test/index.js`, which imports
+every `*.test.js` next to it.
+
+## Offline and updates
+
+`sw.js` answers from the network first and falls back to its cache `y7chess-v1` when
+there is no connection. It downloads the complete file list on install and again
+after every online page load, and writes the cache only when the whole set has
+arrived, so the offline copy is always one version. A new file must be added to the
+`FILES` list in `sw.js`.
 
 ## Where the data lives
 

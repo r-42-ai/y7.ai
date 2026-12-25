@@ -27,7 +27,8 @@
 /* ---------- drill page: head, setup and result panels ---------- */
 
 .vz-head { gap: 6px; margin-left: -8px; }
-.vz-head h1 { font-size: 1.35rem; }
+.vz-head h1 { min-width: 0; font-size: 1.35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vz-head .pill { flex: none; }
 .vz-body { min-width: 0; }
 
 .vz-panel {
@@ -57,6 +58,21 @@
 .vz-result-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
 .vz-result-actions .btn { padding-inline: 8px; }
 @media (max-width: 359px) { .vz-result-actions { grid-template-columns: minmax(0, 1fr); } }
+.vz-result-stats .stat b { white-space: nowrap; }
+@media (max-width: 359px) {
+  .vz-result-stats { gap: 6px; }
+  .vz-result-stats .stat { padding: 10px 8px; }
+  .vz-result-stats .stat b { font-size: 1.3rem; }
+  .vz-result-stats .stat span { font-size: .75rem; letter-spacing: 0; }
+}
+/* short screens: the score and the Again button come first, the picture can go */
+@media (max-height: 700px) and (max-width: 899px) {
+  .vz-panel { gap: 10px; }
+  .vz-panel-art { width: 112px; margin-block: -8px; }
+  .vz-result .vz-panel-art { display: none; }
+  .vz-result { gap: 10px; }
+  .vz-result-score b { font-size: 3.75rem; }
+}
 
 /* ---------- the run ---------- */
 
@@ -99,9 +115,13 @@
 @media (max-width: 899px) {
   /* Leave room for the prompt above and the answer keys below without scrolling. */
   .vz-stage.split .vz-board .boardwrap {
-    width: min(100%, max(220px, calc(100vh - 440px)));
-    width: min(100%, max(220px, calc(100dvh - 440px)));
+    --vz-over: 440px;
+    width: min(100%, max(220px, calc(100vh - var(--vz-over))));
+    width: min(100%, max(220px, calc(100dvh - var(--vz-over) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))));
   }
+  /* fewer keys below the board: the board may take the room */
+  .vz-stage.split[data-drill="find"] .vz-board .boardwrap { --vz-over: 330px; }
+  .vz-stage.split[data-drill="knight"] .vz-board .boardwrap { --vz-over: 380px; }
 }
 
 .vz-count {
@@ -140,8 +160,8 @@
   .vz-keys:not(.vz-keys-6) { margin-inline: -16px; border-inline: 0; border-radius: 0; }
 }
 @media (max-width: 351px) {
-  .vz-keys:not(.vz-keys-6) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .vz-keys:not(.vz-keys-6) .btn.vz-key { min-height: 44px; }
+  /* still two rows of eight: full-bleed keys are 40 px wide at 320 px */
+  .vz-keys:not(.vz-keys-6) .btn.vz-key { min-height: 46px; font-size: 1.125rem; }
 }
 
 /* light or dark: no board, the name is the picture */
@@ -217,10 +237,18 @@
 
 /* very short screens: keep the answer keys above the tab bar */
 @media (max-height: 620px) and (max-width: 899px) {
+  .vz-stage { gap: 8px; }
+  .vz-stage.split .card.vz-hud { gap: 6px; padding: 8px 12px; }
+  .vz-stage.split .vz-prompt-main { font-size: 2.25rem; }
+  .vz-controls { gap: 6px; }
   .vz-stage.split .vz-board .boardwrap {
-    width: min(100%, max(176px, calc(100vh - 440px)));
-    width: min(100%, max(176px, calc(100dvh - 440px)));
+    --vz-over: 400px;
+    width: min(100%, max(150px, calc(100vh - var(--vz-over))));
+    width: min(100%, max(150px, calc(100dvh - var(--vz-over) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))));
   }
+  .vz-keys:not(.vz-keys-6) .btn.vz-key { min-height: 44px; }
+  .vz-stage.split[data-drill="find"] .vz-board .boardwrap { --vz-over: 302px; }
+  .vz-stage.split[data-drill="knight"] .vz-board .boardwrap { --vz-over: 388px; }
   .vz-solo .vz-prompt { height: 150px; }
   .vz-solo .vz-prompt-main { font-size: 4.75rem; }
   .vz-solo .vz-prompt.is-aside .vz-prompt-main { font-size: 3.25rem; }

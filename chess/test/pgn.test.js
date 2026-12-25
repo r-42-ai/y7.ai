@@ -405,3 +405,140 @@ test('performance: 300 games of 40 moves parse quickly', () => {
   assert.ok(performance.now() - t1 < 1000);
   assert.equal(parsePgn(out).length, 300);
 });
+
+// ---- review round: real-world oddities ----
+
+const ODD = {
+  preComment: '{before} 1. e4 {after} e5 *',
+  commentBetweenVars: '1. e4 (1. d4 d5) {between} (1. c4) e5 *',
+  varAfterComment: '1. e4 {c} (1. d4) e5 *',
+  manyVars: '1. e4 (1. d4) (1. c4) (1. Nf3) e5 (1... c5) (1... e6) 2. Nf3 *',
+  blackVar: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 ( 3... Nf6 ) 4. Ba4 *',
+  whiteVar: '1. e4 e5 2. Nf3 (2. f4 exf4) 2... Nc6 *',
+  nested4: '1. e4 (1. d4 d5 (1... Nf6 2. c4 (2. Nf3 g6 (2... e6 3. c4)))) e5 *',
+  nags: '1. e4 $1 {c} $14 e5 {x} $2 $6 2. Nf3!? {y} Nc6?! *',
+  ep: '1. e4 a6 2. e5 d5 3. exd6 e.p. cxd6 4. d4 *',
+  noSpace: '1.e4 e5 2.Nf3 Nc6 3.Bb5 a6',
+  dots: '1. e4 1. ... e5 2. Nf3 2... Nc6 3.Bb5 3\u2026 a6',
+  nullMove: '1. e4 -- 2. d4 *',
+  z0: '1. e4 e5 (1... Z0 2. d4) 2. Nf3 *',
+  unbalancedOpen: '1. e4 (1. d4 d5 2. c4 *\n\n[Event "next"]\n\n1. c4 *',
+  unbalancedClose: '1. e4 e5) 2. Nf3) Nc6 *',
+  unclosedBrace: '1. e4 e5 {never closed 2. Nf3 Nc6',
+  tabs: '1.\te4\te5\t2.\tNf3\t*',
+  nbsp: '1.\u00a0e4\u00a0e5 2.\u00a0Nf3 *',
+  headerEscapes: '[Event "a \\"quoted\\" name"]\n[Site "C:\\\\dir\\\\x"]\n\n1. e4 *',
+  headerBareQuotes: '[Event "My "great" event"]\n[White "A"]\n\n1. e4 e5 *',
+  headerOddName: '[Event "x"]\n[Weird-Name "y"]\n1. e4 *',
+  fenBlack: '[SetUp "1"]\n[FEN "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 3 23"]\n\n23... Nf6 24. Nc3 (24. d4 exd4) 24... Bb4 *',
+  promoBare: '[FEN "8/4P1k1/8/8/8/8/6K1/8 w - - 0 1"]\n\n1. e8Q Kf6 *',
+  promoCheck: '[FEN "8/4P3/8/8/8/8/6K1/1k6 w - - 0 1"]\n\n1. e8=Q+ Kb2 2. Qe5+ *',
+  noBlankLine: '[Event "A"]\n1. e4 e5 1-0\n[Event "B"]\n1. d4 d5 0-1\n[Event "C"]\n1. c4 *',
+  noHeaders: '1. e4 e5 1-0 1. d4 d5 0-1',
+  braceInComment: '1. e4 {a { nested } e5 *',
+  commandOutsideBraces: '1. e4 [%clk 0:01:00] e5 *',
+  textNovelty: '1. e4 e5 2. Nf3 N 2... Nc6 3. Bb5 D *',
+  resultInVariation: '1. e4 e5 (1... c5 1-0) 2. Nf3 *',
+  trickyComment: '1. e4 {' + 'word '.repeat(40) + '\n% percent ; semi [Event "x"] ( paren ) 1-0 * $3} e5 *',
+};
+
+test('odd PGN: every sample survives parse -> toPgn -> parse unchanged', () => {
+  for (const [name, text] of Object.entries(ODD)) {
+    const a = parsePgn(text);
+    assert.ok(a.length >= 1, name);
+    const b = parsePgn(toPgn(a));
+    assert.deepEqual(plainGames(b), plainGames(a), name);
+    assert.deepEqual(b.flatMap((g) => g.errors), [], name + ': the written PGN must be clean');
+  }
+});
+
+test('odd PGN: what each sample is read as', () => {
+  const one = (name) => parsePgn(ODD[name]);
+  const line = (name) => sans(mainLine(one(name)[0].root));
+  assert.deepEqual(line('noSpace'), ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6']);
+  assert.deepEqual(line('dots'), ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6']);
+  assert.deepEqual(line('ep'), ['e4', 'a6', 'e5', 'd5', 'exd6', 'cxd6', 'd4']);
+  assert.deepEqual(line('tabs'), ['e4', 'e5', 'Nf3']);
+  assert.deepEqual(line('nbsp'), ['e4', 'e5', 'Nf3']);
+  assert.deepEqual(line('unbalancedClose'), ['e4', 'e5', 'Nf3', 'Nc6']);
+  assert.deepEqual(line('whiteVar'), ['e4', 'e5', 'Nf3', 'Nc6']);
+  assert.deepEqual(line('promoBare'), ['e8=Q', 'Kf6']);
+  assert.deepEqual(line('promoCheck'), ['e8=Q', 'Kb2', 'Qe5+']);
+  assert.deepEqual(line('fenBlack'), ['Nf6', 'Nc3', 'Bb4']);
+  assert.match(toPgn(one('fenBlack')), /\n23\.\.\. Nf6 24\. Nc3 \(24\. d4 exd4\) 24\.\.\. Bb4 \*/);
+  assert.equal(one('noBlankLine').length, 3);
+  assert.equal(one('noHeaders').length, 2);
+  assert.equal(one('unbalancedOpen').length, 2);
+  assert.equal(one('unclosedBrace')[0].root.children[0].children[0].comment, 'never closed 2. Nf3 Nc6');
+  // a null move cannot be trained: it ends its line with a message, nothing else is lost
+  assert.deepEqual(line('z0'), ['e4', 'e5', 'Nf3']);
+  assert.equal(one('z0')[0].errors.length, 1);
+  assert.deepEqual(one('nags')[0].root.children[0].nags, [1, 14]);
+});
+
+test('a header with bare quotes or an odd tag name does not cost the game its moves', () => {
+  const [a] = parsePgn(ODD.headerBareQuotes);
+  assert.equal(a.headers.Event, 'My "great" event');
+  assert.equal(a.headers.White, 'A');
+  assert.deepEqual(sans(mainLine(a.root)), ['e4', 'e5']);
+  assert.deepEqual(a.errors, []);
+  const [b] = parsePgn(ODD.headerOddName);
+  assert.equal(b.headers.Event, 'x');
+  assert.equal(b.headers.Weird_Name, 'y');
+  assert.deepEqual(sans(mainLine(b.root)), ['e4']);
+  assert.deepEqual(b.errors, []);
+  const [c] = parsePgn(ODD.headerEscapes);
+  assert.equal(c.headers.Event, 'a "quoted" name');
+  assert.equal(c.headers.Site, 'C:\\dir\\x');
+});
+
+test('stray annotations between moves do not end the line', () => {
+  const [a] = parsePgn(ODD.commandOutsideBraces);
+  assert.deepEqual(sans(mainLine(a.root)), ['e4', 'e5']);
+  assert.deepEqual(a.errors, []);
+  const [b] = parsePgn(ODD.textNovelty);
+  assert.deepEqual(sans(mainLine(b.root)), ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5']);
+  assert.deepEqual(b.root.children[0].children[0].children[0].nags, [146]);
+  assert.deepEqual(b.errors, []);
+});
+
+test('toPgn never lets a comment or header change the meaning of the text', () => {
+  const g = newGame({ Event: 'say "hi" \\ bye', White: 'line\nbreak' });
+  const e4 = addMove(g.root, 'e4');
+  e4.comment = 'ends } here 2. Qh5 (2. d4) 1-0 [Event "fake"]';
+  addMove(e4, 'e5').comment = 'open { only';
+  const [back] = parsePgn(toPgn(g));
+  assert.equal(back.headers.Event, 'say "hi" \\ bye');
+  assert.equal(back.headers.White, 'line break');
+  assert.deepEqual(sans(mainLine(back.root)), ['e4', 'e5']);
+  assert.equal(back.root.children[0].children.length, 1);
+  assert.equal(back.root.children[0].comment, 'ends ) here 2. Qh5 (2. d4) 1-0 [Event "fake"]');
+  assert.equal(back.root.children[0].children[0].comment, 'open { only');
+  assert.deepEqual(back.errors, []);
+});
+
+test('figurine notation is read as pieces, never as pawn moves', () => {
+  const [g] = parsePgn('1. e4 e5 2. \u2658f3 \u265ec6 3. \u2657b5 a6 4. \u2657xc6 dxc6 5. O-O \u265bd6 *');
+  assert.deepEqual(sans(mainLine(g.root)), ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Bxc6', 'dxc6', 'O-O', 'Qd6']);
+  assert.deepEqual(g.errors, []);
+  // inside a comment the symbols are text and stay
+  const [c] = parsePgn('1. e4 {the \u2658 goes to f3} e5 *');
+  assert.equal(c.root.children[0].comment, 'the \u2658 goes to f3');
+});
+
+test('evaluation signs and "e.p." glued to a move do not end the line', () => {
+  const [a] = parsePgn('1. e4 e5 2. Nf3= Nc6 3. Bb5+- a6 4. Ba4 +/= Nf6-+ 5. O-O = *');
+  assert.deepEqual(sans(mainLine(a.root)), ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O']);
+  assert.deepEqual(a.errors, []);
+  for (const text of ['3. exd6e.p. cxd6', '3. exd6ep cxd6', '3. exd6 ep cxd6', '3. exd6 e.p. cxd6', '3. exd6 e.p cxd6']) {
+    const [b] = parsePgn('1. e4 a6 2. e5 d5 ' + text + ' 4. d4 *');
+    assert.deepEqual(sans(mainLine(b.root)), ['e4', 'a6', 'e5', 'd5', 'exd6', 'cxd6', 'd4'], text);
+    assert.deepEqual(b.errors, [], text);
+  }
+  // promotions, checks, castling and long notation are untouched by this
+  const [p] = parsePgn('[FEN "8/4P3/8/8/8/8/6K1/1k6 w - - 0 1"]\n\n1. e8=Q+ Kb2 2. Qe5+ *');
+  assert.deepEqual(sans(mainLine(p.root)), ['e8=Q', 'Kb2', 'Qe5+']);
+  const [l] = parsePgn('1. e2-e4 e7-e5 2. Ng1-f3 Nb8-c6 3. Bf1-c4 Bf8-c5 4. 0-0 Ng8-f6 5. d2-d3 O-O *');
+  assert.equal(mainLine(l.root).length, 10);
+  assert.deepEqual(l.errors, []);
+});

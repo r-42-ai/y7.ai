@@ -121,6 +121,9 @@ export function mainLine(root) {
 // ---------- tokenizer ----------
 
 const HEADER_RE = /\[\s*([A-Za-z0-9_]+)\s*"((?:\\.|[^"\\\r\n])*)"\s*\]/y;
+// Fallback for sloppy exports: odd tag names, unescaped quotes inside the value.
+const LOOSE_HEADER_RE = /\[[ \t]*([^\s"\[\]{}()]+)[ \t]*"([^\r\n]*)"[ \t]*\]/y;
+const COMMAND_RE = /\[%[^\]\r\n]*\]/y;
 const RESULT_RE = /(?:1-0|0-1|1\/2-1\/2|½-½)(?![\w/-])/y;
 const ZERO_CASTLE_RE = /(0-0-0|0-0)([+#]?)([!?]*)/y;
 const NUMBER_RE = /\d+/y;
@@ -131,6 +134,11 @@ const MOVE_RE = /([A-Za-z][A-Za-z0-9=:+#@-]*)([!?]*)/y;
 
 function cleanComment(raw) {
   return raw.replace(/\[%[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// An evaluation sign glued to a move ("Bb5+-", "Nf3=") is not part of the move.
+function stripEval(san) {
+  return san.length > 2 ? san.replace(/(?:\+-|-\+|\+=|=\+|=|-)$/, '') : san;
 }
 
 function glyphNags(glyph) {
@@ -178,6 +186,20 @@ function tokenize(text) {
       if (m) {
         out.push({ t: 'h', name: m[1], value: m[2].replace(/\\(.)/g, '$1') });
         i = HEADER_RE.lastIndex;
+        continue;
+      }
+      // A [%clk …] command that lost its braces must not be read as a move.
+      COMMAND_RE.lastIndex = i;
+      if (COMMAND_RE.exec(text)) { i = COMMAND_RE.lastIndex; continue; }
+      LOOSE_HEADER_RE.lastIndex = i;
+      const loose = LOOSE_HEADER_RE.exec(text);
+      if (loose) {
+        out.push({
+          t: 'h',
+          name: loose[1].replace(/[^A-Za-z0-9_]/g, '_'),
+          value: loose[2].replace(/\\(.)/g, '$1'),
+        });
+        i = LOOSE_HEADER_RE.lastIndex;
       } else {
         i++;
       }
@@ -230,8 +252,35 @@ function tokenize(text) {
       if (ch === 'e' && EP_RE.exec(text)) { i = EP_RE.lastIndex; continue; }
       MOVE_RE.lastIndex = i;
       const m = MOVE_RE.exec(text);
-      out.push({ t: 'm', text: m[1], nags: glyphNags(m[2]) });
       i = MOVE_RE.lastIndex;
+      // Text annotations some editors write between moves: novelty, diagram.
+      if (m[1] === 'N' || m[1] === 'TN' || m[1] === 'D') {
+        if (m[1] !== 'D') out.push({ t: 'n', nag: 146 });
+        continue;
+      }
+      if (m[1] === 'ep') continue;
+      let san = m[1];
+      // "exd6e.p." and "exd6ep" written without a space
+      if (/\de$/.test(san) && text.startsWith('.p', i)) {
+        san = san.slice(0, -1);
+        i += text[i + 2] === '.' ? 3 : 2;
+      } else if (/\dep$/.test(san)) {
+        san = san.slice(0, -2);
+      }
+      out.push({ t: 'm', text: stripEval(san), nags: glyphNags(m[2]) });
+      continue;
+    }
+    // Figurine notation: the piece symbol stands for its letter.
+    if (ch >= '\u2654' && ch <= '\u265f') {
+      const letter = 'KQRBN'[(ch.charCodeAt(0) - 0x2654) % 6] || '';
+      MOVE_RE.lastIndex = i + 1;
+      const m = MOVE_RE.exec(text);
+      if (m) {
+        out.push({ t: 'm', text: stripEval(letter + m[1]), nags: glyphNags(m[2]) });
+        i = MOVE_RE.lastIndex;
+      } else {
+        i++;
+      }
       continue;
     }
     i++;
@@ -394,7 +443,11 @@ class Words {
   }
   // Returns true when something was written.
   comment(text) {
-    const clean = String(text || '').replace(/\{/g, '(').replace(/\}/g, ')').replace(/\s+/g, ' ').trim();
+    // Only '}' would end the comment early. An opening brace alone is legal PGN
+    // and is kept, so a parsed comment is written back unchanged.
+    let clean = String(text || '');
+    if (clean.includes('}')) clean = clean.replace(/\{/g, '(').replace(/\}/g, ')');
+    clean = clean.replace(/\s+/g, ' ').trim();
     if (!clean) return false;
     const parts = clean.split(' ');
     parts[0] = '{' + parts[0];

@@ -26,7 +26,14 @@
   isolation: isolate;
   container-type: inline-size;
   border-radius: var(--cb-radius);
-  box-shadow: 0 0 0 1px var(--cb-line), 0 22px 44px -22px rgba(0, 0, 0, 0.85);
+  /* Frame drawn with shadow rings so the squares keep their exact size:
+     dark keyline, a warm rim, an outer hairline, then the soft drop. */
+  box-shadow:
+    0 0 0 1px rgba(18, 9, 7, 0.9),
+    0 0 0 4px var(--cb-panel),
+    0 0 0 5px var(--cb-line),
+    0 3px 10px rgba(0, 0, 0, 0.45),
+    0 26px 50px -22px rgba(0, 0, 0, 0.9);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -41,6 +48,18 @@
     --cb-select: color-mix(in srgb, var(--cb-accent) 52%, transparent);
     --cb-dot: color-mix(in srgb, var(--cb-ground) 36%, transparent);
   }
+}
+
+/* Soft inner edge and a faint sheen: sits above the squares, below the pieces. */
+.cb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: linear-gradient(155deg, rgba(255, 244, 238, 0.06), rgba(255, 244, 238, 0) 45%);
+  box-shadow: inset 0 0 0 1px rgba(18, 9, 7, 0.22);
+  pointer-events: none;
 }
 
 /* ---- squares ---- */
@@ -152,16 +171,22 @@
 .cb-coord {
   position: absolute;
   display: none;
-  font: 700 11px/1 var(--font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
-  font-size: clamp(9px, 2.7cqw, 15px);
+  font: 700 10px/1 var(--font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  font-size: clamp(9px, 2.3cqw, 13px);
   letter-spacing: 0.01em;
-  opacity: 0.92;
+  opacity: 0.86;
   pointer-events: none;
 }
-.cb-coord-file { left: 7%; bottom: 5%; }
-.cb-coord-rank { left: 7%; top: 6%; }
+/* Tight in the corners the pieces leave free: rank top left, file bottom right. */
+.cb-coord-file { right: 6%; bottom: 4%; }
+.cb-coord-rank { left: 6%; top: 5%; }
 .cb-edge-bottom > .cb-coord-file,
 .cb-edge-left > .cb-coord-rank { display: block; }
+/* A step more contrast than the bare square colours, still in the board's own tones. */
+@supports (color: color-mix(in srgb, red 50%, transparent)) {
+  .cb-coord { color: color-mix(in srgb, var(--cb-light) 72%, #fff); opacity: 0.9; }
+  .cb-light > .cb-coord { color: color-mix(in srgb, var(--cb-dark) 76%, var(--cb-ground)); opacity: 0.92; }
+}
 .cb.no-coords .cb-coord { display: none; }
 
 /* ---- pieces ---- */

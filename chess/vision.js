@@ -138,7 +138,8 @@ function mountMenu(root, ctx) {
       const meta = el('div', 'row vz-card-meta');
       const bestPill = withIcon(el('span', 'pill' + (best ? ' accent' : ''), best ? `Best ${best}` : 'No score yet'), 'star', 14);
       bestPill.dataset.best = String(best);
-      meta.append(bestPill, el('span', 'muted small', plays === 1 ? 'Played once' : plays ? `Played ${plays} times` : 'Not played yet'));
+      meta.append(bestPill);
+      if (plays) meta.append(el('span', 'muted small', plays === 1 ? 'Played once' : `Played ${plays} times`));
       body.append(meta);
       a.append(pic, body);
       grid.append(a);
@@ -287,7 +288,9 @@ function mountDrill(root, ctx, drill) {
     const total = seconds() * 1000;
     const side = drill.id === 'find' || drill.id === 'name'
       ? (v.side === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : v.side) : 'w';
-    const run = { left: total, score: 0, tries: 0, locked: true, frozen: true, over: false, q: null, prev: null };
+    const run = { left: total, score: 0, tries: 0, locked: true, frozen: true, over: false, q: null, prev: null, guard: 0 };
+    // An accidental double tap must not count as an answer to the next question.
+    const busy = () => run.locked || run.over || performance.now() < run.guard;
 
     const solo = drill.id === 'color';
     const stage = el('div', solo ? 'vz-stage vz-solo' : 'split vz-stage');
@@ -380,7 +383,7 @@ function mountDrill(root, ctx, drill) {
       }
       paint();
       if (run.left <= 0) { finish(); return; }
-      if (!hold) { then(); return; }
+      if (!hold) { run.guard = performance.now() + 220; then(); return; }
       run.locked = true;
       run.frozen = !!freeze;
       after(hold, () => {
@@ -396,7 +399,7 @@ function mountDrill(root, ctx, drill) {
       board = new Board(holder, {
         orientation: side, coordinates: false, interactive: false,
         onSquare(sq) {
-          if (run.locked || run.over) return;
+          if (busy()) return;
           const want = run.q;
           if (sq === want) {
             board.flash(sq, 'good');
@@ -433,7 +436,7 @@ function mountDrill(root, ctx, drill) {
       };
       const shown = () => (file || '·') + (rank || '·');
       const choose = (ch) => {
-        if (run.locked || run.over) return;
+        if (busy()) return;
         const isFile = FILES.includes(ch);
         if (isFile) file = file === ch ? null : ch; else rank = rank === ch ? null : ch;
         for (const [k, b] of keys) {
@@ -477,7 +480,7 @@ function mountDrill(root, ctx, drill) {
         board.clearMarks();
         run.q = randomSquare(run.q);
         board.mark(run.q, 'target');
-        setPrompt('Name the marked square', shown(), run.q);
+        setPrompt('Which square?', shown(), run.q);
       };
     }
 
@@ -486,7 +489,7 @@ function mountDrill(root, ctx, drill) {
       board.setPosition({});
       const buttons = {};
       const answer = (given) => {
-        if (run.locked || run.over) return;
+        if (busy()) return;
         const want = squareColor(run.q);
         if (given === want) {
           pulse(buttons[given], 'good');

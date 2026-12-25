@@ -194,9 +194,11 @@
 }
 .home-drill img { width: 100%; aspect-ratio: 8 / 5; margin-bottom: 4px; }
 .home-drill-name { font-weight: 650; line-height: 1.3; }
-.home-drill-best { display: flex; align-items: center; gap: 5px; font-size: .875rem; color: var(--soft); }
+.home-drill-best { display: flex; flex-wrap: wrap; align-items: center; gap: 0 5px; font-size: .875rem; color: var(--soft); }
+.home-drill-best svg { flex: none; }
 .home-drill-best svg { color: var(--warn); }
 .home-drill-best b { margin-left: -1px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.home-drill-secs { color: var(--mute); white-space: nowrap; }
 .home-drill-none { color: var(--mute); }
 @media (min-width: 720px) {
   .home-drills { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }

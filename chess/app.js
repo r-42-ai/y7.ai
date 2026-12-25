@@ -165,6 +165,8 @@ function render() {
     view = VIEWS.home;
   }
 
+  // A confirm left open (browser back while it shows) must not act on a view that is gone.
+  for (const dlg of document.querySelectorAll('dialog.confirm-dialog[open]')) dlg.close();
   if (cleanup) {
     try { cleanup(); } catch (err) { console.error(err); }
     cleanup = null;
@@ -206,6 +208,10 @@ for (const tab of tabs) {
   const slot = tab.querySelector('.tab-icon');
   try { slot.replaceChildren(icon(TAB_ICONS[tab.dataset.view], { size: 24 })); } catch (err) { console.error(err); }
 }
+
+// The skip link must not reach the router: '#view' is not a route and would open Home.
+const skip = document.querySelector('a.skip');
+if (skip) skip.addEventListener('click', (e) => { e.preventDefault(); root.focus(); });
 
 window.addEventListener('hashchange', render);
 render();

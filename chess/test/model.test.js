@@ -285,3 +285,102 @@ test('summarize counts fresh, learned and due cards, shared cards once', () => {
   assert.deepEqual(summarize({ chapters: [], cards: {} }, now), { due: 0, fresh: 0, learned: 0, total: 0, chapters: [] });
   assert.doesNotThrow(() => summarize({}, now));
 });
+
+// ---- review round ----
+import { toPgn, addMove } from '../pgn.js';
+
+test('transposition between two games merges into one card with both answers', () => {
+  const ch = chapter('rv-transpose', 'w', '1. Nf3 Nf6 2. Nc3 Nc6 3. e4 *\n\n1. Nc3 Nc6 2. Nf3 Nf6 3. d4 *');
+  const index = buildIndex(ch);
+  assert.equal(index.cards.size, 4);
+  const card = index.cards.get(cardKey('w', keyAfter('Nf3', 'Nf6', 'Nc3', 'Nc6')));
+  assert.deepEqual(card.answers.map((a) => a.san).sort(), ['d4', 'e4']);
+  assert.equal(card.path.length, 4);
+  const root = index.cards.get(cardKey('w', new Position(START_FEN).key()));
+  assert.deepEqual(root.answers.map((a) => a.san).sort(), ['Nc3', 'Nf3']);
+  assert.deepEqual(root.path, []);
+  assert.equal(index.lines.length, 2);
+});
+
+test('a Black chapter: no card at the start, lines may end on either side', () => {
+  const a = buildIndex(chapter('rv-black-a', 'b', '1. e4 c5 2. Nf3 d6 *'));
+  assert.deepEqual([...a.cards.values()].map((c) => c.answers[0].san), ['c5', 'd6']);
+  const b = buildIndex(chapter('rv-black-b', 'b', '1. e4 c5 2. Nf3 *'));
+  assert.deepEqual([...b.cards.values()].map((c) => c.answers[0].san), ['c5']);
+  assert.deepEqual(b.lines[0].moves.map((m) => m.cardKey !== null), [false, true, false]);
+  for (const c of a.cards.values()) assert.equal(new Position(c.fenBefore).turn, 'b');
+});
+
+test('a chapter that starts from a FEN with the user to move has a card at the start', () => {
+  const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 3 23';
+  const index = buildIndex(chapter('rv-fen', 'b', `[SetUp "1"]\n[FEN "${fen}"]\n\n23... Nf6 24. Nc3 Bb4 *`));
+  const first = [...index.cards.values()][0];
+  assert.equal(first.startFen, fen);
+  assert.equal(first.fenBefore, fen);
+  assert.deepEqual(first.path, []);
+  assert.equal(index.cards.size, 2);
+  assert.equal(index.lines[0].startFen, fen);
+});
+
+test('editing the tree in place and writing chapter.pgn back never serves a stale index', () => {
+  const ch = chapter('rv-edit', 'w', '1. e4 e5 *');
+  assert.equal(buildIndex(ch).cards.size, 1);
+  assert.equal(summarize({ chapters: [ch], cards: {} }, 0).total, 1);
+  const { games } = loadChapter(ch);
+  const e5 = games[0].root.children[0].children[0];
+  addMove(addMove(addMove(e5, 'Nf3'), 'Nc6'), 'Bb5');
+  ch.pgn = toPgn(games);
+  const index = buildIndex(ch);
+  assert.equal(index.cards.size, 3);
+  assert.deepEqual(lineSans(index.lines[0]), ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5']);
+  assert.equal(summarize({ chapters: [ch], cards: {} }, 0).total, 3);
+  // and back again (undo)
+  ch.pgn = '1. e4 e5 *';
+  assert.equal(buildIndex(ch).cards.size, 1);
+  assert.equal(summarize({ chapters: [ch], cards: {} }, 0).total, 1);
+});
+
+test('summarize: shared positions count once, disabled chapters and orphan cards do not count', () => {
+  const k0 = cardKey('w', new Position(START_FEN).key());
+  const k1 = cardKey('w', keyAfter('e4', 'e5'));
+  const state = {
+    chapters: [
+      chapter('rv-s1', 'w', '1. e4 e5 2. Nf3 *'),
+      chapter('rv-s2', 'w', '1. e4 e5 2. Nf3 Nc6 3. Bb5 *'),
+      chapter('rv-s3', 'w', '1. d4 d5 2. c4 *', { enabled: false }),
+    ],
+    cards: {
+      [k0]: { due: 50, interval: 1, ease: 2.5, reps: 1, lapses: 0, last: 1 },
+      [k1]: { due: 500, interval: 3, ease: 2.5, reps: 2, lapses: 0, last: 1 },
+      'w|gone': { due: 1, interval: 1, ease: 2.5, reps: 5, lapses: 0, last: 1 },
+      'b|gone too': { due: 1, interval: 0, ease: 2.5, reps: 1, lapses: 1, last: 1 },
+    },
+  };
+  const s = summarize(state, 100);
+  assert.deepEqual({ due: s.due, fresh: s.fresh, learned: s.learned, total: s.total }, { due: 1, fresh: 1, learned: 2, total: 3 });
+  assert.deepEqual(s.chapters.map((c) => [c.id, c.enabled, c.total, c.due, c.fresh, c.learned]), [
+    ['rv-s1', true, 2, 1, 0, 2],
+    ['rv-s2', true, 3, 1, 1, 2],
+    ['rv-s3', false, 2, 1, 1, 1],
+  ]);
+  assert.equal(Object.keys(state.cards).length, 4, 'summarize must not touch the cards');
+});
+
+test('summarize: 300 games in one chapter stay fast, the second call is served from the memo', () => {
+  const openings = ['e4 e5', 'e4 c5', 'd4 d5', 'd4 Nf6', 'c4 e5', 'Nf3 d5'];
+  const games = [];
+  for (let i = 0; i < 300; i++) {
+    const [a, b] = openings[i % openings.length].split(' ');
+    games.push(`[Event "g${i}"]\n\n1. ${a} ${b} 2. ${i % 2 ? 'Nc3' : 'g3'} ${i % 3 ? 'Nc6' : 'g6'} 3. ${i % 5 ? 'Bg2' : 'b3'} *`);
+  }
+  const state = { chapters: [chapter('rv-300', 'w', games.join('\n\n'))], cards: {} };
+  let t = Date.now();
+  const first = summarize(state, 0);
+  const cold = Date.now() - t;
+  t = Date.now();
+  for (let i = 0; i < 50; i++) summarize(state, 0);
+  const warm = (Date.now() - t) / 50;
+  assert.ok(first.total > 5 && first.total === first.fresh);
+  assert.ok(cold < 2000, `cold ${cold} ms`);
+  assert.ok(warm < 20, `warm ${warm} ms`);
+});
