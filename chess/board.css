@@ -1,0 +1,336 @@
+/* Chess board component (board.js). Colours come from the app tokens in app.css;
+   the fallbacks let the board work on a page without it. */
+
+.cb {
+  --cb-light: var(--sq-light, #ecd9c6);
+  --cb-dark: var(--sq-dark, #a9694d);
+  --cb-ink: var(--ink, #f6e9e2);
+  --cb-ground: var(--bg, #120907);
+  --cb-panel: var(--surface-2, #2a1812);
+  --cb-panel-hi: var(--surface-3, #3a2219);
+  --cb-line: var(--line, #4a2c22);
+  --cb-accent: var(--accent, #e2512a);
+  --cb-peach: var(--peach, #ffb4a0);
+  --cb-good: var(--good, #86c98f);
+  --cb-bad: var(--bad, #ff7466);
+  --cb-warn: var(--warn, #f2b84b);
+
+  --cb-last: rgba(242, 184, 75, 0.4);
+  --cb-select: rgba(226, 81, 42, 0.5);
+  --cb-dot: rgba(18, 9, 7, 0.36);
+  --cb-radius: 8px;
+
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  isolation: isolate;
+  container-type: inline-size;
+  border-radius: var(--cb-radius);
+  box-shadow: 0 0 0 1px var(--cb-line), 0 22px 44px -22px rgba(0, 0, 0, 0.85);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: default;
+}
+
+@supports (color: color-mix(in srgb, red 50%, transparent)) {
+  .cb {
+    --cb-last: color-mix(in srgb, var(--cb-warn) 42%, transparent);
+    --cb-select: color-mix(in srgb, var(--cb-accent) 52%, transparent);
+    --cb-dot: color-mix(in srgb, var(--cb-ground) 36%, transparent);
+  }
+}
+
+/* ---- squares ---- */
+
+.cb-squares {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  border-radius: inherit;
+  overflow: hidden;
+  /* Hides hairline seams between squares at fractional sizes. */
+  background: var(--cb-dark);
+}
+
+.cb-sq {
+  --l-check: none;
+  --l-mark: none;
+  --l-select: none;
+  --l-last: none;
+  --cb-ring: 0 0 0 0 transparent;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background-color: var(--cb-dark);
+  background-image: var(--l-check), var(--l-mark), var(--l-select), var(--l-last);
+  box-shadow: inset var(--cb-ring);
+  outline: none;
+  color: var(--cb-light);
+}
+.cb-sq.cb-light {
+  background-color: var(--cb-light);
+  color: var(--cb-dark);
+}
+
+.cb-sq.is-last { --l-last: linear-gradient(var(--cb-last), var(--cb-last)); }
+.cb-sq.is-selected { --l-select: linear-gradient(var(--cb-select), var(--cb-select)); }
+.cb-sq.is-check {
+  --l-check: radial-gradient(circle at 50% 50%, rgba(255, 58, 36, 0.95) 0%, rgba(232, 38, 20, 0.7) 38%, rgba(200, 20, 10, 0) 74%);
+}
+
+/* Target dots, and rings on occupied squares. */
+.cb-sq::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  background: var(--cb-dot);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  pointer-events: none;
+}
+.cb-sq.is-target::after {
+  opacity: 1;
+  transform: scale(1);
+}
+.cb-sq.is-target-capture::after {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  background: radial-gradient(circle at 50% 50%, transparent 0, transparent 54%, var(--cb-dot) 55%, var(--cb-dot) 67%, transparent 68%);
+  opacity: 1;
+  transform: none;
+}
+.cb-sq.is-over { --l-select: linear-gradient(var(--cb-select), var(--cb-select)); }
+.cb-sq.is-over::after { opacity: 0; }
+
+/* Markers set by the caller. */
+.cb-sq.mark-hint {
+  --cb-ring: 0 0 0 max(3px, 0.6cqw) var(--cb-warn);
+  --l-mark: linear-gradient(rgba(242, 184, 75, 0.22), rgba(242, 184, 75, 0.22));
+}
+.cb-sq.mark-good {
+  --cb-ring: 0 0 0 max(3px, 0.6cqw) var(--cb-good);
+  --l-mark: linear-gradient(rgba(134, 201, 143, 0.5), rgba(134, 201, 143, 0.5));
+}
+.cb-sq.mark-bad {
+  --cb-ring: 0 0 0 max(3px, 0.6cqw) var(--cb-bad);
+  --l-mark: linear-gradient(rgba(255, 116, 102, 0.5), rgba(255, 116, 102, 0.5));
+}
+.cb-sq.mark-target {
+  --cb-ring: 0 0 0 max(3px, 0.6cqw) var(--cb-ink);
+  --l-mark: linear-gradient(var(--cb-accent), var(--cb-accent));
+}
+
+.cb-sq.flash-good { animation: cb-flash-good 0.65s ease-out; }
+.cb-sq.flash-bad { animation: cb-flash-bad 0.65s ease-out; }
+@keyframes cb-flash-good {
+  0% { box-shadow: inset 0 0 0 100vmax rgba(134, 201, 143, 0.85); }
+  100% { box-shadow: inset 0 0 0 100vmax rgba(134, 201, 143, 0); }
+}
+@keyframes cb-flash-bad {
+  0% { box-shadow: inset 0 0 0 100vmax rgba(255, 116, 102, 0.9); }
+  100% { box-shadow: inset 0 0 0 100vmax rgba(255, 116, 102, 0); }
+}
+
+.cb-sq:focus-visible { outline: none; }
+.cb:not(.cb-pointer) .cb-sq:focus-visible {
+  --cb-ring: 0 0 0 max(3px, 0.6cqw) var(--cb-ink), inset 0 0 0 max(5px, 1cqw) var(--cb-ground);
+}
+
+/* ---- coordinates ---- */
+
+.cb-coord {
+  position: absolute;
+  display: none;
+  font: 700 11px/1 var(--font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  font-size: clamp(9px, 2.7cqw, 15px);
+  letter-spacing: 0.01em;
+  opacity: 0.92;
+  pointer-events: none;
+}
+.cb-coord-file { left: 7%; bottom: 5%; }
+.cb-coord-rank { left: 7%; top: 6%; }
+.cb-edge-bottom > .cb-coord-file,
+.cb-edge-left > .cb-coord-rank { display: block; }
+.cb.no-coords .cb-coord { display: none; }
+
+/* ---- pieces ---- */
+
+.cb-pieces {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cb-piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 12.5%;
+  z-index: 2;
+  will-change: transform;
+  pointer-events: none;
+}
+.cb-piece img {
+  display: block;
+  width: 90%;
+  height: 90%;
+  margin: 4% 5% 6%;
+  filter: drop-shadow(0 1.5px 1.5px rgba(18, 9, 7, 0.38));
+  transform-origin: 50% 60%;
+  transition: transform 0.12s ease, filter 0.12s ease;
+  -webkit-user-drag: none;
+}
+
+.cb-piece.is-sliding {
+  transition: transform 0.16s cubic-bezier(0.22, 0.8, 0.24, 1);
+  z-index: 4;
+}
+.cb-piece.no-anim { transition: none; }
+.cb-piece.is-leaving {
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  z-index: 1;
+}
+.cb-piece.is-entering { animation: cb-enter 0.16s ease-out; }
+@keyframes cb-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.cb-piece.is-dragging {
+  transition: none;
+  z-index: 8;
+}
+.cb-piece.is-dragging img {
+  transform: scale(1.16);
+  filter: drop-shadow(0 6px 6px rgba(18, 9, 7, 0.45));
+}
+.cb-piece.is-lifted img {
+  transform: scale(1.7);
+  filter: drop-shadow(0 9px 8px rgba(18, 9, 7, 0.45));
+}
+
+.cb:not(.is-static) { cursor: pointer; }
+.cb.is-dragging { cursor: grabbing; }
+
+/* ---- arrows ---- */
+
+.cb-arrows {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+  overflow: visible;
+}
+.cb-arrow {
+  fill: none;
+  stroke-width: 0.17;
+  stroke-linecap: round;
+  opacity: 0.88;
+}
+.cb-arrow.cb-arrow-hint { stroke: var(--cb-warn); }
+.cb-arrow.cb-arrow-good { stroke: var(--cb-good); }
+.cb-arrow.cb-arrow-bad { stroke: var(--cb-bad); }
+.cb-arrowhead.cb-arrow-hint path { fill: var(--cb-warn); }
+.cb-arrowhead.cb-arrow-good path { fill: var(--cb-good); }
+.cb-arrowhead.cb-arrow-bad path { fill: var(--cb-bad); }
+.cb-arrowhead { overflow: visible; }
+
+/* ---- promotion picker ---- */
+
+.cb-promo-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border-radius: inherit;
+  background: rgba(18, 9, 7, 0.5);
+  touch-action: none;
+  animation: cb-enter 0.12s ease-out;
+}
+.cb-promo {
+  --cb-promo-w: max(12.5%, 48px);
+  position: absolute;
+  /* On the promotion file, pulled in when the panel is wider than a square. */
+  left: min(calc(var(--cb-x, 0) * 12.5%), calc(100% - var(--cb-promo-w)));
+  width: var(--cb-promo-w);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  background: var(--cb-panel);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--cb-line), 0 14px 30px -8px rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+}
+.cb-promo button {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cb-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.cb-promo-piece {
+  aspect-ratio: 1 / 1;
+  background: var(--cb-light) !important;
+}
+.cb-promo-piece + .cb-promo-piece { box-shadow: inset 0 1px 0 rgba(18, 9, 7, 0.14); }
+.cb-promo-piece img {
+  display: block;
+  width: 92%;
+  height: 92%;
+  filter: drop-shadow(0 1.5px 1.5px rgba(18, 9, 7, 0.35));
+  transition: transform 0.12s ease;
+  pointer-events: none;
+}
+.cb-promo-cancel { min-height: 44px; }
+.cb-promo-cancel svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.cb-promo-piece:hover img,
+.cb-promo-piece:focus-visible img { transform: scale(1.1); }
+.cb-promo-piece:hover,
+.cb-promo-piece:focus-visible { background: var(--cb-peach) !important; }
+.cb-promo-cancel:hover,
+.cb-promo-cancel:focus-visible { background: var(--cb-panel-hi); }
+.cb-promo button:focus-visible {
+  outline: 3px solid var(--cb-accent);
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cb-piece,
+  .cb-piece.is-sliding,
+  .cb-piece.is-leaving,
+  .cb-piece img,
+  .cb-sq::after,
+  .cb-promo-piece img { transition: none; }
+  .cb-piece.is-entering,
+  .cb-promo-scrim { animation: none; }
+  .cb-sq.flash-good,
+  .cb-sq.flash-bad { animation-duration: 0.9s; animation-timing-function: step-end; }
+}

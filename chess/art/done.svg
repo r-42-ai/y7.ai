@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" width="480" height="320">
+<defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="240" cy="160" r="160"><stop offset="0" stop-color="#e2512a" stop-opacity="0.5"/><stop offset=".4" stop-color="#e2512a" stop-opacity="0.225"/><stop offset=".8" stop-color="#e2512a" stop-opacity="0.050"/><stop offset="1" stop-color="#e2512a" stop-opacity="0"/></radialGradient></defs>
+<rect width="480" height="320" fill="url(#g)"/>
+<g transform="translate(140 52) scale(2.2)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="6.4">
+<path d="M56 10 74 44l4 46H22" stroke="#e2512a"/>
+<path d="M56 10 28 45l6 13 20-8L36 90" stroke="#ffb4a0"/>
+<circle cx="52" cy="38" r="2.8" fill="#ffb4a0" stroke="none"/>
+</g>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="7">
+<circle cx="342" cy="118" r="38" fill="#120907" stroke="#e2512a"/>
+<path d="M324 119l13 13 24-27" stroke="#ffb4a0"/>
+</g>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#ffb4a0" stroke-opacity=".7" stroke-width="5">
+<path d="M342 56V42M388 72l10-10M404 118h14M296 72l-10-10"/>
+</g>
+</svg>

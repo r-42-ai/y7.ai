@@ -1,0 +1,31 @@
+/* Settings view */
+.settings-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+@media (min-width: 900px) {
+  .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+}
+
+.settings-list > li.setting { padding: 14px 0; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.setting-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 0; }
+.setting-title { font-weight: 600; color: var(--ink); }
+.setting-hint { font-size: .875rem; line-height: 1.4; color: var(--mute); }
+.setting > .btn { flex: none; }
+@media (max-width: 520px) {
+  .setting:has(> .btn), .setting:has(> .stepper) { flex-direction: column; align-items: stretch; gap: 12px; }
+  .setting:has(> .stepper) .stepper { align-self: flex-start; }
+}
+
+.stepper { display: flex; align-items: center; gap: 8px; flex: none; }
+.stepper-input { width: 68px; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.stepper-input::-webkit-outer-spin-button, .stepper-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.settings-actions { margin-top: 14px; }
+.settings-actions .btn { flex: 1 1 200px; }
+.settings-usage { margin-top: 14px; }
+
+.install-steps { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; color: var(--soft); }
+.install-steps li { padding-left: 14px; border-left: 2px solid var(--line); }
+.install-steps b { color: var(--ink); font-weight: 600; }
+
+.settings-foot { text-align: center; padding: 8px 0 4px; }
+.settings-foot .link { display: inline-block; padding: 10px 2px; }
